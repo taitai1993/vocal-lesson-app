@@ -3,6 +3,7 @@
 import type { PitchListener } from "./audio";
 import { PitchGraph, accuracyColor } from "./graph";
 import { freqToMidi, labelJa, noteInfo } from "./notes";
+import { addRecord } from "./history";
 import { $, keepScreenOn, median, micErrorMessage } from "./util";
 
 // 表示のチラつきを抑えるため、直近数フレームの中央値を使う
@@ -152,6 +153,10 @@ export class MeterMode {
   async stop() {
     if (!this.running) return;
     this.running = false;
+    // 今回の音域を記録に残す
+    if (this.lowest !== null && this.highest !== null) {
+      addRecord({ type: "range", at: new Date().toISOString(), low: this.lowest, high: this.highest });
+    }
     cancelAnimationFrame(this.rafId);
     await this.listener.stop();
     await keepScreenOn(false);

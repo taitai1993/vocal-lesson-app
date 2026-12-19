@@ -12,15 +12,16 @@
     <link rel="icon" href="./icon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="./icon-180.png" />
     <title>ボイトレ</title>
-    <script type="module" crossorigin src="/vocal-lesson-app/assets/index-BBUIixEl.js"></script>
-    <link rel="stylesheet" crossorigin href="/vocal-lesson-app/assets/index-BHg0IDuJ.css">
+    <script type="module" crossorigin src="/vocal-lesson-app/assets/index-Djw1iYHy.js"></script>
+    <link rel="stylesheet" crossorigin href="/vocal-lesson-app/assets/index-AZP-4eBJ.css">
   </head>
   <body>
     <main class="app">
       <header class="top">
         <nav class="tabs" role="tablist">
-          <button class="tab" role="tab" data-view="meter" type="button">ピッチメーター</button>
+          <button class="tab" role="tab" data-view="meter" type="button">メーター</button>
           <button class="tab" role="tab" data-view="scale" type="button">音階練習</button>
+          <button class="tab" role="tab" data-view="records" type="button">記録</button>
         </nav>
         <span class="status" id="status">停止中</span>
       </header>
@@ -107,6 +108,40 @@
         <footer class="bottom sticky">
           <button class="primary" id="scale-toggle" type="button">スタート</button>
         </footer>
+      </section>
+
+      <!-- 記録 -->
+      <section class="view scroll" id="view-records" hidden>
+        <section class="stats">
+          <div class="card stat"><div class="label">連続練習</div><div class="stat-value"><span id="stat-streak">0</span><small>日</small></div></div>
+          <div class="card stat"><div class="label">この7日間</div><div class="stat-value"><span id="stat-week">0</span><small>回</small></div></div>
+          <div class="card stat"><div class="label">ベスト</div><div class="stat-value"><span id="stat-best">–</span><small>点</small></div></div>
+        </section>
+
+        <section class="card">
+          <h2>音階練習の点数</h2>
+          <div class="chart" id="chart-score"></div>
+        </section>
+
+        <section class="card">
+          <h2>日ごとの音域</h2>
+          <p class="hint">ピッチメーターで出せた一番低い音〜一番高い音</p>
+          <div class="chart" id="chart-range"></div>
+        </section>
+
+        <section class="card">
+          <h2>ずれやすい音</h2>
+          <p class="hint">最近20回の音階練習から</p>
+          <div id="weak-notes"></div>
+        </section>
+
+        <section class="card">
+          <h2>最近の練習</h2>
+          <div id="history-list"></div>
+        </section>
+
+        <p class="hint center">記録はこのスマホのブラウザの中だけに保存されます。</p>
+        <button class="ghost danger" id="clear-history" type="button">記録をすべて消す</button>
       </section>
     </main>
   </body>

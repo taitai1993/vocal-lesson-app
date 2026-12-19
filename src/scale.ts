@@ -5,6 +5,7 @@ import { accuracyColor } from "./graph";
 import { freqToMidi, labelJa } from "./notes";
 import { adviceFor, scoreNote, totalScore, type NoteResult } from "./score";
 import { playNote } from "./synth";
+import { addRecord } from "./history";
 import { $, keepScreenOn, median, micErrorMessage } from "./util";
 
 interface Pattern {
@@ -217,6 +218,14 @@ export class ScaleMode {
 
   private async finish() {
     const results = this.results.filter((r): r is NoteResult => r !== null);
+    addRecord({
+      type: "scale",
+      at: new Date().toISOString(),
+      pattern: this.pattern.name,
+      root: this.notes[0],
+      score: totalScore(results),
+      notes: results.map((r) => ({ target: r.target, cents: r.cents === null ? null : Math.round(r.cents), score: r.score })),
+    });
     await this.stop(true);
     this.showResults(results);
   }
