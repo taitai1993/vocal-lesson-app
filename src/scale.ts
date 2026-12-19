@@ -5,6 +5,7 @@ import { accuracyColor } from "./graph";
 import { freqToMidi, labelJa } from "./notes";
 import { adviceFor, scoreNote, totalScore, type NoteResult } from "./score";
 import { playNote } from "./synth";
+import { AiCoach } from "./ai";
 import { addRecord } from "./history";
 import { $, keepScreenOn, median, micErrorMessage } from "./util";
 
@@ -61,6 +62,7 @@ export class ScaleMode {
   private samples: (number | null)[][] = [];
   private results: (NoteResult | null)[] = [];
   private recent: number[] = [];
+  private coach = new AiCoach();
 
   constructor(private listener: PitchListener) {
     for (const p of PATTERNS) this.patternSel.add(new Option(p.name, p.id));
@@ -252,13 +254,19 @@ export class ScaleMode {
         if (r.cents === null) detail.textContent = "声なし";
         else {
           const c = Math.round(r.cents);
-          detail.textContent = `${c > 0 ? "+" : c < 0 ? "−" : "±"}${Math.abs(c)}セント${r.octaveOff ? "（1オクターブ違い）" : ""}`;
+          detail.textContent = `${c > 0 ? "+" : c < 0 ? "−" : "±"}${Math.abs(c)}セント`;
+          if (r.octaveOff) {
+            const small = document.createElement("small");
+            small.textContent = "オクターブ違い";
+            detail.append(small);
+          }
         }
         li.append(name, bar, detail);
         return li;
       }),
     );
     this.toggleBtn.textContent = "もう一回";
+    this.coach.reset({ patternId: this.pattern.id, root: this.notes[0], score: totalScore(results), results });
   }
 
   async start() {

@@ -24,6 +24,12 @@
 - 最近20回の音階練習から「ずれやすい音」を表示
 - 最近の練習の一覧、記録の全削除
 
+### AIコーチ（Claude）
+- 音階練習の結果画面で「AIコーチに講評してもらう」を押すと、Claude が講評・練習メニューを作る
+- アプリ → 自前のサーバー（`server/`、Cloud Run）→ Claude API の順で呼ぶ。APIキーはサーバー側だけ
+- サーバーの URL は `.env.production` の `VITE_COACH_API_URL` に書く（未設定ならボタンは出ない）
+- デプロイ手順は [server/README.md](server/README.md)
+
 ## 使い方
 
 1. 公開URL（GitHub Pages）を Safari / Chrome で開く
