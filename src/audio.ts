@@ -18,8 +18,22 @@ export class PitchListener {
   private buffer: Float32Array<ArrayBuffer> | null = null;
   private detector: PitchDetector<Float32Array> | null = null;
 
+  get running(): boolean {
+    return this.ctx !== null;
+  }
+
+  /** お手本の音を鳴らすときに使う */
+  get audioContext(): AudioContext | null {
+    return this.ctx;
+  }
+
   /** 必ずボタンのタップ処理の中から呼ぶ（iPhone の制約） */
   async start(): Promise<void> {
+    if (this.ctx) return;
+    // iPhone: 録音しながら音も鳴らすモードにする（対応している iOS のみ）
+    const nav = navigator as Navigator & { audioSession?: { type: string } };
+    if (nav.audioSession) nav.audioSession.type = "play-and-record";
+
     const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
     this.ctx = new AC();
     // iPhone では resume をタップ直後に呼ぶ必要がある

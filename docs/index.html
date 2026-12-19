@@ -11,48 +11,103 @@
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="icon" href="./icon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="./icon-180.png" />
-    <title>ボイトレ ピッチメーター</title>
-    <script type="module" crossorigin src="/vocal-lesson-app/assets/index-Ctfw_Dgc.js"></script>
-    <link rel="stylesheet" crossorigin href="/vocal-lesson-app/assets/index-FD4VsyPl.css">
+    <title>ボイトレ</title>
+    <script type="module" crossorigin src="/vocal-lesson-app/assets/index-BBUIixEl.js"></script>
+    <link rel="stylesheet" crossorigin href="/vocal-lesson-app/assets/index-BHg0IDuJ.css">
   </head>
   <body>
     <main class="app">
       <header class="top">
-        <h1>ピッチメーター</h1>
+        <nav class="tabs" role="tablist">
+          <button class="tab" role="tab" data-view="meter" type="button">ピッチメーター</button>
+          <button class="tab" role="tab" data-view="scale" type="button">音階練習</button>
+        </nav>
         <span class="status" id="status">停止中</span>
       </header>
 
-      <section class="now" aria-live="polite">
-        <div class="note" id="note">–</div>
-        <div class="sub" id="sub">「はじめる」を押して声を出してください</div>
+      <!-- ピッチメーター -->
+      <section class="view" id="view-meter" hidden>
+        <section class="now" aria-live="polite">
+          <div class="note" id="note">–</div>
+          <div class="sub" id="sub">「はじめる」を押して声を出してください</div>
+        </section>
+
+        <section class="meter" aria-label="音程のずれ">
+          <div class="meter-track">
+            <div class="meter-ok"></div>
+            <div class="meter-center"></div>
+            <div class="meter-needle" id="needle"></div>
+          </div>
+          <div class="meter-labels"><span>低い</span><span class="judge" id="judge">　</span><span>高い</span></div>
+        </section>
+
+        <section class="graph-wrap">
+          <canvas id="graph"></canvas>
+        </section>
+
+        <section class="card range">
+          <div>
+            <div class="label">今回の音域</div>
+            <div class="range-value" id="range">–</div>
+          </div>
+          <button class="ghost" id="reset" type="button">リセット</button>
+        </section>
+
+        <p class="error" id="meter-error" hidden></p>
+
+        <footer class="bottom">
+          <button class="primary" id="toggle" type="button">はじめる</button>
+        </footer>
       </section>
 
-      <section class="meter" aria-label="音程のずれ">
-        <div class="meter-track">
-          <div class="meter-ok"></div>
-          <div class="meter-center"></div>
-          <div class="meter-needle" id="needle"></div>
-        </div>
-        <div class="meter-labels"><span>低い</span><span id="judge">　</span><span>高い</span></div>
+      <!-- 音階練習 -->
+      <section class="view scroll" id="view-scale" hidden>
+        <section class="card settings" id="scale-settings">
+          <label>
+            <span class="label">練習パターン</span>
+            <select id="pattern"></select>
+          </label>
+          <label>
+            <span class="label">スタートの音</span>
+            <select id="root"></select>
+          </label>
+          <p class="hint">男性はド3〜ソ3、女性はド4〜ソ4あたりから始めるのがおすすめです。イヤホンを使うとお手本が聞き取りやすくなります。</p>
+        </section>
+
+        <div class="chips" id="chips"></div>
+
+        <section class="card stage" id="stage" aria-live="polite">
+          <div class="phase" id="phase">お手本の音を聴いてから、同じ高さで「あー」と歌います</div>
+          <div class="target" id="target">–</div>
+          <div class="you" id="you">　</div>
+          <div class="meter">
+            <div class="meter-track">
+              <div class="meter-ok"></div>
+              <div class="meter-center"></div>
+              <div class="meter-needle" id="s-needle"></div>
+            </div>
+            <div class="meter-labels"><span>低い</span><span class="judge" id="s-judge">　</span><span>高い</span></div>
+          </div>
+          <div class="timebar"><div id="timebar-fill"></div></div>
+        </section>
+
+        <section class="card result" id="result" hidden>
+          <div class="label">今回の点数</div>
+          <div class="score"><span id="score">0</span><small>点</small></div>
+          <p class="comment" id="comment"></p>
+          <ol class="result-list" id="result-list"></ol>
+          <div class="row">
+            <button class="ghost" id="down" type="button">↓ 半音下げて挑戦</button>
+            <button class="ghost" id="up" type="button">半音上げて挑戦 ↑</button>
+          </div>
+        </section>
+
+        <p class="error" id="scale-error" hidden></p>
+
+        <footer class="bottom sticky">
+          <button class="primary" id="scale-toggle" type="button">スタート</button>
+        </footer>
       </section>
-
-      <section class="graph-wrap">
-        <canvas id="graph"></canvas>
-      </section>
-
-      <section class="range">
-        <div>
-          <div class="range-title">今回の音域</div>
-          <div class="range-value" id="range">–</div>
-        </div>
-        <button class="ghost" id="reset" type="button">リセット</button>
-      </section>
-
-      <p class="error" id="error" hidden></p>
-
-      <footer class="bottom">
-        <button class="primary" id="toggle" type="button">はじめる</button>
-      </footer>
     </main>
   </body>
 </html>
