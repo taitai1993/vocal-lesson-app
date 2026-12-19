@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#0f172a" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="ボイトレ" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="icon" href="./icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="./icon-180.png" />
+    <title>ボイトレ ピッチメーター</title>
+    <script type="module" crossorigin src="/vocal-lesson-app/assets/index-Ctfw_Dgc.js"></script>
+    <link rel="stylesheet" crossorigin href="/vocal-lesson-app/assets/index-FD4VsyPl.css">
+  </head>
+  <body>
+    <main class="app">
+      <header class="top">
+        <h1>ピッチメーター</h1>
+        <span class="status" id="status">停止中</span>
+      </header>
+
+      <section class="now" aria-live="polite">
+        <div class="note" id="note">–</div>
+        <div class="sub" id="sub">「はじめる」を押して声を出してください</div>
+      </section>
+
+      <section class="meter" aria-label="音程のずれ">
+        <div class="meter-track">
+          <div class="meter-ok"></div>
+          <div class="meter-center"></div>
+          <div class="meter-needle" id="needle"></div>
+        </div>
+        <div class="meter-labels"><span>低い</span><span id="judge">　</span><span>高い</span></div>
+      </section>
+
+      <section class="graph-wrap">
+        <canvas id="graph"></canvas>
+      </section>
+
+      <section class="range">
+        <div>
+          <div class="range-title">今回の音域</div>
+          <div class="range-value" id="range">–</div>
+        </div>
+        <button class="ghost" id="reset" type="button">リセット</button>
+      </section>
+
+      <p class="error" id="error" hidden></p>
+
+      <footer class="bottom">
+        <button class="primary" id="toggle" type="button">はじめる</button>
+      </footer>
+    </main>
+  </body>
+</html>

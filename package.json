@@ -1,0 +1,27 @@
+{
+  "name": "vocal-lesson-app",
+  "version": "0.1.0",
+  "description": "ボーカルレッスンアプリ",
+  "scripts": {
+    "dev": "vite --host",
+    "build": "tsc && vite build",
+    "preview": "vite preview --host"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/taitai1993/vocal-lesson-app.git"
+  },
+  "bugs": {
+    "url": "https://github.com/taitai1993/vocal-lesson-app/issues"
+  },
+  "homepage": "https://github.com/taitai1993/vocal-lesson-app#readme",
+  "devDependencies": {
+    "typescript": "^7.1.2",
+    "vite": "^8.4.4"
+  },
+  "dependencies": {
+    "pitchy": "^4.1.0"
+  },
+  "private": true,
+  "type": "module"
+}
