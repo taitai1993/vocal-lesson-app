@@ -239,7 +239,7 @@ describe("バックテスト", () => {
     }
     return { bid, ask };
   }
-  const cfg = testConfig();
+  const cfg = testConfig({ apiFeePercent: 0 });
   const t0 = jst(2026, 12, 14, 8, 0);
   const from = t0 + 230 * M15; // 水曜 17:30
   const base = { cfg, rule: RULE, pipSize: 0.01, from, to: t0 + 300 * M15, quoteToJpy: 1, maxAiCalls: 1000 };
@@ -259,6 +259,14 @@ describe("バックテスト", () => {
     assert.equal(s.winRate, 1);
   });
 
+  it("API 手数料（新規・決済の約定ごとに 0.002%）を損益から差し引く", async () => {
+    const data = flatData(300, (i, c) => (i === 233 ? { ...c, high: 150.35 } : c));
+    const strategy = new ScriptedStrategy((s, n) => (n === 1 ? buyNow(s) : {}), "technical");
+    const r = await runBacktest({ ...base, cfg: testConfig(), data, strategy });
+    // 300円 − 新規 1000×150.004×0.002% − 決済 1000×150.304×0.002%（約6円）
+    assert.ok(Math.abs(r.trades[0].pnlJpy - (300 - 3.00008 - 3.00608)) < 1e-6);
+  });
+
   it("同じ足で損切りと利確の両方に届いたら、損切りとみなす（控えめな見積もり）", async () => {
     const data = flatData(300, (i, c) => (i === 233 ? { ...c, high: 150.4, low: 149.8 } : c));
     const strategy = new ScriptedStrategy((s, n) => (n === 1 ? buyNow(s) : {}), "technical");
@@ -268,7 +276,7 @@ describe("バックテスト", () => {
   });
 
   it("窓を開けて損切りを越えたら、始値で決済する", () => {
-    const pos = { side: "BUY" as const, units: 1000, entryPrice: 150, stopLoss: 149.85, takeProfit: 150.3, openedAt: 0, id: "x" };
+    const pos = { side: "BUY" as const, units: 1000, entryPrice: 150, stopLoss: 149.85, takeProfit: 150.3, openedAt: 0, id: "x", openFeeJpy: 0 };
     const gap = { time: 0, open: 149.7, high: 149.75, low: 149.6, close: 149.7 };
     assert.deepEqual(checkExit(pos, gap, gap), { price: 149.7, reason: "損切り（窓開け）" });
   });

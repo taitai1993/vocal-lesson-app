@@ -2,13 +2,14 @@
 //   - 足の確定時に判断 → 次の足の始値で約定（買いは Ask、売りは Bid）
 //   - 損切り・利確は足の高値・安値で判定（同じ足で両方に届いたら、損切りを先とみなす＝控えめな見積もり）
 //   - 本番と同じリスク管理（確信度・損切り幅・時間帯・1日の損失上限・連敗の休止・週末前の決済）を通す
-//   - 急変動での判断し直しは再現しない。損切りのすべり（スリッページ）や API 手数料は含まない
+//   - API 手数料（新規・決済の約定ごと）は差し引く
+//   - 急変動での判断し直しは再現しない。損切りのすべり（スリッページ）は含まない
 
 import type { Config } from "./config.js";
 import type { GmoClient } from "./gmo/client.js";
 import type { Side, SymbolRule } from "./gmo/types.js";
 import type { ClosedTrade } from "./broker/types.js";
-import { pnlJpy, protectivePrices } from "./broker/types.js";
+import { apiFeeJpy, pnlJpy, protectivePrices } from "./broker/types.js";
 import { fetchRange, intervalMs, type BaseInterval, type Candle } from "./market/candles.js";
 import { buildSnapshot, MIN_CANDLES } from "./market/snapshot.js";
 import { freshRiskState, RiskManager } from "./risk.js";
@@ -45,6 +46,7 @@ interface SimPosition {
   takeProfit: number;
   openedAt: number;
   id: string;
+  openFeeJpy: number;
 }
 
 export interface BacktestResult {
@@ -101,6 +103,7 @@ export async function runBacktest(o: BacktestOptions): Promise<BacktestResult> {
   const bid = o.data.bid;
   const risk = new RiskManager(cfg, freshRiskState(o.from), pipSize, null);
   const limits = { minStopPips: cfg.risk.minStopPips, maxStopPips: cfg.risk.maxStopPips, minRiskReward: cfg.risk.minRiskReward, minConfidence: cfg.risk.minConfidence };
+  const feeRate = cfg.apiFeePercent / 100;
 
   let balance = cfg.paper.initialBalanceJpy;
   let pos: SimPosition | null = null;
@@ -117,7 +120,8 @@ export async function runBacktest(o: BacktestOptions): Promise<BacktestResult> {
 
   const close = (price: number, reason: string, time: number) => {
     if (!pos) return;
-    const pnl = pnlJpy(pos.side, pos.entryPrice, price, pos.units, o.quoteToJpy);
+    const fees = pos.openFeeJpy + apiFeeJpy(pos.units, price, o.quoteToJpy, feeRate);
+    const pnl = pnlJpy(pos.side, pos.entryPrice, price, pos.units, o.quoteToJpy) - fees;
     balance += pnl;
     trades.push({ id: pos.id, symbol: cfg.symbol, side: pos.side, units: pos.units, entryPrice: pos.entryPrice, exitPrice: price, openedAt: pos.openedAt, closedAt: time, pnlJpy: pnl, exitReason: reason });
     equityCurve.push({ time, balance });
@@ -145,7 +149,16 @@ export async function runBacktest(o: BacktestOptions): Promise<BacktestResult> {
     if (pendingEntry && !pos) {
       const price = pendingEntry.side === "BUY" ? a.open : b.open;
       const { stopLoss, takeProfit } = protectivePrices(pendingEntry.side, price, pendingEntry.stopDistance, pendingEntry.takeDistance, tick);
-      pos = { side: pendingEntry.side, units: pendingEntry.units, entryPrice: price, stopLoss, takeProfit, openedAt: b.time, id: `bt-${nextId++}` };
+      pos = {
+        side: pendingEntry.side,
+        units: pendingEntry.units,
+        entryPrice: price,
+        stopLoss,
+        takeProfit,
+        openedAt: b.time,
+        id: `bt-${nextId++}`,
+        openFeeJpy: apiFeeJpy(pendingEntry.units, price, o.quoteToJpy, feeRate),
+      };
     }
     pendingEntry = null;
 
@@ -204,6 +217,7 @@ export async function runBacktest(o: BacktestOptions): Promise<BacktestResult> {
       consecutiveLosses: risk.state.consecutiveLosses,
       recentDecisions: recent.slice(0, 5),
       limits,
+      apiFeeRate: feeRate,
     });
     const d = await strategy.decide(snapshot);
     decisions += 1;

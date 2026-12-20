@@ -236,8 +236,10 @@ describe("ローソク足", () => {
       consecutiveLosses: 0,
       recentDecisions: [],
       limits: { minStopPips: 5, maxStopPips: 50, minRiskReward: 1, minConfidence: 60 },
+      apiFeeRate: 0.00002,
     });
     assert.equal(s.spreadPips, 0.4);
+    assert.equal(s.roundTripFeePips, 0.6); // 150円 × 0.002% × 2回 = 0.6銭
     assert.ok(Number.isFinite(s.ind.ema200));
     assert.ok(Number.isFinite(s.ind.atr14) && s.ind.atr14 > 0);
     assert.ok(Number.isFinite(s.higher.ema50));

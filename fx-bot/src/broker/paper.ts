@@ -2,10 +2,12 @@
 //   - 新規: 買いは Ask、売りは Bid で約定したことにする
 //   - 損切り: レートが損切り価格に届いたら、そのときのレートで決済（窓が開くと不利になるのも再現）
 //   - 利確: レートが利確価格に届いたら、利確価格で決済
+//   - API 手数料: 新規・決済の約定ごとに 約定金額 × 手数料率 を差し引く（本番と同じ）
 
 import type { SymbolRule } from "../gmo/types.js";
 import type { StateStore } from "../state.js";
 import {
+  apiFeeJpy,
   exitPriceOf,
   pnlJpy,
   protectivePrices,
@@ -24,6 +26,8 @@ export class PaperBroker implements Broker {
     private readonly store: StateStore,
     private readonly rule: SymbolRule,
     private readonly now: () => number = () => Date.now(),
+    /** API 手数料率（0.002% なら 0.00002） */
+    private readonly apiFeeRate = 0,
   ) {}
 
   async init(): Promise<void> {}
@@ -46,6 +50,7 @@ export class PaperBroker implements Broker {
       takeProfit,
       openedAt: this.now(),
       reason: req.reason,
+      openFeeJpy: apiFeeJpy(req.units, price, quoteToJpy(q.symbol, q.rates), this.apiFeeRate),
     };
     s.positions.push(pos);
     this.store.save();
@@ -89,7 +94,9 @@ export class PaperBroker implements Broker {
 
   private settle(pos: BotPosition, exitPrice: number, reason: string, q: Quote): ClosedTrade {
     const s = this.store.state;
-    const pnl = pnlJpy(pos.side, pos.entryPrice, exitPrice, pos.units, quoteToJpy(q.symbol, q.rates));
+    const toJpy = quoteToJpy(q.symbol, q.rates);
+    const fees = (pos.openFeeJpy ?? 0) + apiFeeJpy(pos.units, exitPrice, toJpy, this.apiFeeRate);
+    const pnl = pnlJpy(pos.side, pos.entryPrice, exitPrice, pos.units, toJpy) - fees;
     s.paper.balanceJpy += pnl;
     s.positions = s.positions.filter((p) => p.id !== pos.id);
     this.store.save();

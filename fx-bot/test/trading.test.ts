@@ -151,6 +151,16 @@ describe("ペーパートレード", () => {
     assert.ok(Math.abs(closed[0].pnlJpy - -200) < 1e-6);
   });
 
+  it("API 手数料をまねて、新規と決済の両方の手数料を損益から差し引く", async () => {
+    const store = new StateStore(null, freshState("paper", "USD_JPY", WED_10_JST, 100000));
+    const b = new PaperBroker(store, RULE, () => WED_10_JST, 0.00002);
+    await b.open(req, quote(150.0, 150.004));
+    const closed = await b.onTick(quote(150.31, 150.314));
+    // 300円 − 新規 3.00008円 − 決済 3.00608円
+    assert.ok(Math.abs(closed[0].pnlJpy - (300 - 3.00008 - 3.00608)) < 1e-6);
+    assert.ok(Math.abs(store.state.paper.balanceJpy - (100000 + 300 - 3.00008 - 3.00608)) < 1e-6);
+  });
+
   it("ドル円以外（EUR_USD）は円に直して損益を出す", async () => {
     const store = new StateStore(null, freshState("paper", "EUR_USD", WED_10_JST, 100000));
     const b = new PaperBroker(store, { ...RULE, symbol: "EUR_USD", tickSize: "0.00001" }, () => WED_10_JST);
@@ -315,6 +325,16 @@ describe("本番（GMO の偽物を相手に）", () => {
     assert.equal(trades[0].exitReason, "利確");
     assert.equal(trades[0].pnlJpy, 300);
     assert.equal(broker.positions().length, 0);
+  });
+
+  it("損益には、決済の受渡金額に加えて、新規の約定の手数料も含める", async () => {
+    const { gmo, broker } = setup();
+    gmo.feePerExecution = 3;
+    const pos = (await broker.open(req, q()))!;
+    assert.equal(pos.openFeeJpy, 3);
+    gmo.triggerOco(pos.protectOrderIds![0], "LIMIT");
+    const trades = await broker.sync(q());
+    assert.equal(trades[0].pnlJpy, 300 - 3 - 3);
   });
 
   it("GMO 側で損切りされたら『損切り』として記録する", async () => {

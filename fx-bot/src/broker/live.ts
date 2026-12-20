@@ -161,6 +161,8 @@ export class LiveBroker implements Broker {
     const legs: PositionLeg[] = [...byId.entries()].map(([positionId, v]) => ({ positionId, size: v.size }));
     const units = legs.reduce((s, l) => s + l.size, 0);
     const entryPrice = [...byId.values()].reduce((s, v) => s + v.value, 0) / units;
+    // 新規の約定の手数料（GMO はマイナスで返す）。決済のときの損益に含める
+    const openFeeJpy = -execs.reduce((s, e) => s + (Number.isFinite(e.fee) ? e.fee : 0), 0);
     const { stopLoss, takeProfit } = protectivePrices(pending.side, entryPrice, pending.stopDistance, pending.takeDistance, this.tick);
     const pos: BotPosition = {
       id: String(legs[0].positionId),
@@ -174,6 +176,7 @@ export class LiveBroker implements Broker {
       legs,
       protectOrderIds: [],
       reason: pending.reason,
+      openFeeJpy,
     };
     this.store.state.positions.push(pos);
     this.dropPending(pending.clientOrderId, false);
@@ -449,6 +452,8 @@ export class LiveBroker implements Broker {
     // 受渡金額 = 決済損益 + スワップ + 手数料
     let pnl = closes.reduce((s, e) => s + (Number.isFinite(e.amount) ? e.amount : e.lossGain + e.settledSwap + e.fee), 0);
     if (!Number.isFinite(pnl) && q) pnl = pnlJpy(pos.side, pos.entryPrice, exitPrice, size, quoteToJpy(q.symbol, q.rates));
+    // 新規の約定でかかった手数料も、この取引の損益に含める
+    pnl -= pos.openFeeJpy ?? 0;
     this.store.state.positions = this.positions().filter((p) => p.id !== pos.id);
     this.store.save();
     return {

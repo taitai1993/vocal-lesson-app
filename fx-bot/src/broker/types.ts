@@ -36,6 +36,8 @@ export interface BotPosition {
   reason?: string;
   /** 本番: 決済注文を送ったが結果を確かめきれていないときの決済理由（次の見回りで使う） */
   closingReason?: string;
+  /** 新規の約定でかかった手数料（円・プラスの値）。決済時の損益から差し引く */
+  openFeeJpy?: number;
 }
 
 /** 本番: 送ったが結果を確かめきれていない新規注文（通信が切れたときなど。次の見回りで建玉と照らし合わせる） */
@@ -100,6 +102,14 @@ export function quoteToJpy(symbol: string, rates: Quote["rates"]): number {
   const r = rates.get(`${quote}_JPY`);
   if (!r) throw new Error(`${quote} を円に換算するレート（${quote}_JPY）が見つかりません`);
   return (r.bid + r.ask) / 2;
+}
+
+/**
+ * API 手数料（円）。約定金額（数量 × 価格 × 円換算レート）× 手数料率。
+ * 例: ドル円 1,000通貨 × 150円 × 0.002% = 3円
+ */
+export function apiFeeJpy(units: number, price: number, toJpy: number, feeRate: number): number {
+  return units * price * toJpy * feeRate;
 }
 
 /** 損益（円） */

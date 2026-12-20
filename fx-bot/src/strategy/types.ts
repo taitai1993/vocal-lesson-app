@@ -93,6 +93,8 @@ export interface MarketSnapshot {
   consecutiveLosses: number;
   recentDecisions: DecisionMemo[];
   limits: { minStopPips: number; maxStopPips: number; minRiskReward: number; minConfidence: number };
+  /** 往復（新規＋決済）の API 手数料を pips に直したもの */
+  roundTripFeePips: number;
 }
 
 export interface Strategy {

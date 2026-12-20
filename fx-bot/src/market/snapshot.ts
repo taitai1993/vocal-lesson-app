@@ -70,6 +70,8 @@ export interface SnapshotInput {
   consecutiveLosses: number;
   recentDecisions: DecisionMemo[];
   limits: MarketSnapshot["limits"];
+  /** API 手数料率（0.002% なら 0.00002）。AI に取引コストとして伝える */
+  apiFeeRate?: number;
 }
 
 export function buildSnapshot(input: SnapshotInput): MarketSnapshot {
@@ -100,5 +102,7 @@ export function buildSnapshot(input: SnapshotInput): MarketSnapshot {
     consecutiveLosses: input.consecutiveLosses,
     recentDecisions: input.recentDecisions,
     limits: input.limits,
+    // 手数料は 約定金額 × 率 なので、値幅に直すと 価格 × 率（新規と決済の2回分）
+    roundTripFeePips: Math.round(((2 * ((input.bid + input.ask) / 2) * (input.apiFeeRate ?? 0)) / input.pipSize) * 10) / 10,
   };
 }

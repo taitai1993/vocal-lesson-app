@@ -114,6 +114,7 @@ export function renderPrompt(s: MarketSnapshot, candlesToSend: number, higherCan
   lines.push("# ルール（プログラムが守らせる条件）");
   lines.push(`- 新規の損切り幅は ${s.limits.minStopPips}〜${s.limits.maxStopPips} pips、利確幅は損切り幅の ${s.limits.minRiskReward} 倍以上`);
   lines.push(`- 確信度 ${s.limits.minConfidence} 未満の BUY / SELL は発注されません`);
+  lines.push(`- 取引コスト: スプレッド ${fixed(s.spreadPips, 1)} pips ＋ API手数料 往復 約${fixed(s.roundTripFeePips, 1)} pips（この分を差し引いても見合う値幅があるときだけ新規にしてください）`);
   lines.push("");
 
   lines.push(`# ${tf}の指標（最新の確定足 ${formatJstShort(ind.time)}）`);

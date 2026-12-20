@@ -424,6 +424,7 @@ export class Bot {
       consecutiveLosses: this.o.risk.state.consecutiveLosses,
       recentDecisions: this.state.recentDecisions.slice(0, 5),
       limits: { minStopPips: r.minStopPips, maxStopPips: r.maxStopPips, minRiskReward: r.minRiskReward, minConfidence: r.minConfidence },
+      apiFeeRate: this.o.cfg.apiFeePercent / 100,
     });
   }
 

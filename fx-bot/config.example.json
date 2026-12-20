@@ -6,6 +6,7 @@
   "pollSeconds": 5,
   "pipSize": 0,
   "dataDir": "data",
+  "apiFeePercent": 0.002,
   "ai": {
     "model": "claude-opus-5-5",
     "effort": "medium",

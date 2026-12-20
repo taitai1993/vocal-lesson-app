@@ -84,7 +84,7 @@ function makeBroker(mode: Mode, ctx: Ctx): Broker {
       alert: (m) => void ctx.notifier.send(m),
     });
   }
-  return new PaperBroker(ctx.store, ctx.rule);
+  return new PaperBroker(ctx.store, ctx.rule, () => Date.now(), ctx.cfg.apiFeePercent / 100);
 }
 
 async function currentQuote(gmo: GmoClient, symbol: string): Promise<Quote & { status: string }> {
@@ -208,6 +208,7 @@ async function cmdCheck(live: boolean, withAi: boolean) {
       consecutiveLosses: 0,
       recentDecisions: [],
       limits: { minStopPips: cfg.risk.minStopPips, maxStopPips: cfg.risk.maxStopPips, minRiskReward: cfg.risk.minRiskReward, minConfidence: cfg.risk.minConfidence },
+      apiFeeRate: cfg.apiFeePercent / 100,
     });
     log.debug(renderPrompt(snapshot, cfg.ai.candlesToSend, cfg.ai.higherCandlesToSend));
     log.info("Claude に判断を聞いています（注文はしません）…");
@@ -264,7 +265,8 @@ function printBacktest(r: BacktestResult, cfg: Config, label: string) {
       `最大ドローダウン: ${yen(-s.maxDrawdownJpy)} / 最大連敗: ${s.maxLosingStreak}回`,
       r.aiCalls ? `AI の呼び出し: ${r.aiCalls}回（約 $${r.aiCostUsd.toFixed(2)}）` : "",
       r.stoppedEarly ? `※ ${r.stoppedEarly}` : "",
-      "※ 過去の成績は将来の利益を約束しません。損切りのすべり・API 手数料・急変動での判断し直しは含みません",
+      `※ API 手数料（約定金額の ${cfg.apiFeePercent}%）は含みます。損切りのすべり・スワップ・急変動での判断し直しは含みません`,
+      "※ 過去の成績は将来の利益を約束しません",
       "",
     ]
       .filter(Boolean)

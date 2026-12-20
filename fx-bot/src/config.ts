@@ -22,6 +22,11 @@ export const DEFAULT_CONFIG = {
   pipSize: 0,
   /** 記録（取引履歴・状態ファイル）を置くフォルダ */
   dataDir: "data",
+  /**
+   * GMOコインの API 手数料（約定金額に対する %）。新規・決済の約定ごとにかかる。
+   * ペーパートレード・バックテストの損益に含める（本番は GMO が実際の手数料を差し引く）
+   */
+  apiFeePercent: 0.002,
   ai: {
     model: "claude-opus-5-5",
     /** 考える深さ low / medium / high / xhigh / max */
@@ -89,6 +94,7 @@ const ConfigSchema = z
     pollSeconds: z.number().min(1).max(60),
     pipSize: nonNegative,
     dataDir: z.string().min(1),
+    apiFeePercent: z.number().min(0).max(1),
     ai: z.strictObject({
       model: z.string().min(1),
       effort,

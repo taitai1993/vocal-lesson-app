@@ -78,7 +78,7 @@ describe("AI の返事を直す", () => {
 describe("AI に渡す内容", () => {
   it("相場・指標・ポジション・ルール・直近の判断が入っている", () => {
     const text = renderPrompt(snapshot(longPosition), 60, 30);
-    for (const word of ["USD_JPY", "150.200", "EMA", "RSI", "ATR", "保有ポジション", "買い", "149.950", "損切り幅", "様子見"]) {
+    for (const word of ["USD_JPY", "150.200", "EMA", "RSI", "ATR", "保有ポジション", "買い", "149.950", "損切り幅", "様子見", "API手数料"]) {
       assert.ok(text.includes(word), `「${word}」が入っていません`);
     }
     // 足の一覧は指定した本数ぶん

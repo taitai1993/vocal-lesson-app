@@ -79,6 +79,8 @@ export class FakeGmo {
   /** 成行の新規注文を受け付けた（WAITING）あとで失効させる */
   expireNextOrderLater = false;
   normalOrders: OrderInfo[] = [];
+  /** 約定ごとの手数料（円）。GMO と同じくマイナスで返す */
+  feePerExecution = 0;
   private id = 1000;
   private nextId() {
     return ++this.id;
@@ -247,6 +249,7 @@ export class FakeGmo {
   }
 
   private execution(orderId: number, positionId: number, side: Side, settleType: "OPEN" | "CLOSE", size: number, price: number, lossGain: number, clientOrderId?: string): Execution {
+    const fee = -this.feePerExecution;
     return {
       executionId: this.nextId(),
       orderId,
@@ -258,9 +261,9 @@ export class FakeGmo {
       size,
       price,
       lossGain,
-      fee: 0,
+      fee,
       settledSwap: 0,
-      amount: lossGain,
+      amount: lossGain + fee,
       timestamp: "",
     };
   }
