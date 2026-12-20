@@ -44,5 +44,9 @@
   },
   "paper": {
     "initialBalanceJpy": 100000
+  },
+  "dashboard": {
+    "enabled": true,
+    "port": 3939
   }
 }

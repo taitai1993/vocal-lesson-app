@@ -3,6 +3,7 @@
 //   check [--ai]   設定と接続の確認
 //   backtest       過去データでの検証
 //   close-all      Bot のポジションをすべて決済
+//   demo           ダッシュボードの見本（架空のデータ）を開く
 
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -13,6 +14,10 @@ import { LiveBroker } from "./broker/live.js";
 import { PaperBroker } from "./broker/paper.js";
 import { quoteToJpy, type Broker, type Quote } from "./broker/types.js";
 import { loadConfig, loadEnvFile, loadSecrets, type Config } from "./config.js";
+import { DemoSource } from "./dashboard/demo.js";
+import { startDashboard, type DashboardServer } from "./dashboard/server.js";
+import { BotDashboardSource } from "./dashboard/source.js";
+import type { DashboardSource } from "./dashboard/types.js";
 import { GmoClient } from "./gmo/client.js";
 import type { SymbolRule } from "./gmo/types.js";
 import { Journal } from "./journal.js";
@@ -37,9 +42,13 @@ const HELP = `FX Bot（GMOコイン 外国為替FX × Claude）
   npm run check -- --ai          さらに Claude に1回だけ判断させてみる（数円かかります）
   npm run backtest -- --from 2026-11-01 --to 2026-12-18 [--strategy technical|ai] [--max-ai-calls 30]
   npm run close-all              ペーパーのポジションをすべて決済する（本番は --live）
+  npm run demo                   ダッシュボードの見本（架空のデータ）を開く
+
+動いている間は、ブラウザで http://localhost:3939 を開くと様子が見られます（ダッシュボード）
+  --port 3940 で番号を変える / --no-dashboard で出さない
 
 止めるとき: Ctrl+C（本番のポジションは、損切り・利確の注文で守られたまま残ります）
-新規注文だけ止めたいとき: このフォルダに STOP という名前のファイルを作る（消すと再開）
+新規注文だけ止めたいとき: ダッシュボードの「新規注文を止める」か、このフォルダに STOP という名前のファイルを作る（消すと再開）
 `;
 
 type Mode = "paper" | "live";
@@ -104,9 +113,34 @@ function describeConfig(ctx: Ctx, strategyName: string) {
   log.info(`  1日の損失上限 ${r.maxDailyLossJpy.toLocaleString("ja-JP")}円 / ${r.maxConsecutiveLosses}連敗で ${r.cooldownMinutes}分休む / 週末前の決済 ${cfg.schedule.closeAllAtJst || "しない"}`);
 }
 
+// ---------------- ダッシュボード ----------------
+
+function dashboardPort(cfg: Config, flag: string | undefined): number {
+  if (flag === undefined) return cfg.dashboard.port;
+  const port = Number(flag);
+  if (!Number.isInteger(port) || port < 0 || port > 65535) throw new Error(`--port には 0〜65535 の番号を書いてください: ${flag}`);
+  return port;
+}
+
+/** ダッシュボードを開く。開けなくても Bot は止めない */
+async function openDashboard(source: DashboardSource, port: number): Promise<DashboardServer | null> {
+  try {
+    const server = await startDashboard(source, { port });
+    log.info(`ダッシュボード: ブラウザで ${server.url} を開いてください（このパソコンからだけ開けます）`);
+    return server;
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code === "EADDRINUSE") {
+      log.warn(`ダッシュボードの番号 ${port} がほかで使われているため、画面なしで続けます（--port 3940 や config.json の dashboard.port で変えられます）`);
+    } else {
+      log.warn("ダッシュボードを開けなかったため、画面なしで続けます", errorText(e));
+    }
+    return null;
+  }
+}
+
 // ---------------- run ----------------
 
-async function cmdRun(live: boolean, yes: boolean) {
+async function cmdRun(live: boolean, yes: boolean, dashboard: { enabled: boolean; port?: string }) {
   const mode: Mode = live ? "live" : "paper";
   const ctx = await setup(mode);
   describeConfig(ctx, ctx.cfg.strategy);
@@ -153,7 +187,40 @@ async function cmdRun(live: boolean, yes: boolean) {
   };
   process.on("SIGINT", stop);
   process.on("SIGTERM", stop);
-  await bot.run(ac.signal);
+  const port = dashboardPort(ctx.cfg, dashboard.port);
+  const server =
+    dashboard.enabled && ctx.cfg.dashboard.enabled
+      ? await openDashboard(
+          new BotDashboardSource({ bot, cfg: ctx.cfg, risk: ctx.risk, broker, store: ctx.store, journal: ctx.journal, rule: ctx.rule, pipSize: ctx.pipSize, configSource: ctx.source }),
+          port,
+        )
+      : null;
+  try {
+    await bot.run(ac.signal);
+  } finally {
+    await server?.close();
+  }
+}
+
+// ---------------- demo ----------------
+
+async function cmdDemo(portFlag: string | undefined) {
+  const { config: cfg } = loadConfig();
+  const port = dashboardPort(cfg, portFlag);
+  let server: DashboardServer;
+  try {
+    server = await startDashboard(new DemoSource(cfg), { port });
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code === "EADDRINUSE") throw new Error(`番号 ${port} がほかで使われています（Bot が動いていませんか？）。--port 3940 のように別の番号を指定してください`);
+    throw e;
+  }
+  log.info(`デモのダッシュボード: ブラウザで ${server.url} を開いてください`);
+  log.info("表示はすべて架空のデータです（注文はしません）。終わるときは Ctrl+C");
+  await new Promise<void>((resolve) => {
+    process.once("SIGINT", () => resolve());
+    process.once("SIGTERM", () => resolve());
+  });
+  await server.close();
 }
 
 // ---------------- check ----------------
@@ -348,6 +415,8 @@ async function main() {
       to: { type: "string" },
       strategy: { type: "string" },
       "max-ai-calls": { type: "string" },
+      port: { type: "string" },
+      "no-dashboard": { type: "boolean" },
       help: { type: "boolean", short: "h" },
     },
   });
@@ -356,13 +425,15 @@ async function main() {
   const cmd = values.help ? "help" : (positionals[0] ?? "help");
   switch (cmd) {
     case "run":
-      return cmdRun(Boolean(values.live), Boolean(values.yes));
+      return cmdRun(Boolean(values.live), Boolean(values.yes), { enabled: !values["no-dashboard"], port: values.port });
     case "check":
       return cmdCheck(Boolean(values.live), Boolean(values.ai));
     case "backtest":
       return cmdBacktest(values);
     case "close-all":
       return cmdCloseAll(Boolean(values.live));
+    case "demo":
+      return cmdDemo(values.port);
     default:
       console.log(HELP);
   }

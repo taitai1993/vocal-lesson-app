@@ -1,7 +1,9 @@
 # VPS などで 24時間動かすためのコンテナ定義
 #   docker build -t fx-bot .
-#   docker run -d --name fx-bot --restart unless-stopped --env-file .env \
+#   docker run -d --name fx-bot --restart unless-stopped --env-file .env --network host \
 #     -v "$(pwd)/config.json:/app/config.json:ro" -v fxbot-data:/app/data fx-bot
+# --network host（Linux）は、ダッシュボードを VPS の localhost:3939 で開けるようにするため。
+# 外には公開されないので、手元のパソコンから ssh -N -L 3939:localhost:3939 ユーザー名@VPS でつないで見る
 FROM node:22-slim AS build
 WORKDIR /app
 COPY package*.json tsconfig.json ./

@@ -6,70 +6,20 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, it } from "node:test";
 import { runBacktest, summarize, checkExit, type BacktestData } from "../src/backtest.js";
-import { Bot, type CandleSource, type MarketSource } from "../src/bot.js";
+import { Bot } from "../src/bot.js";
 import { PaperBroker } from "../src/broker/paper.js";
 import type { Config } from "../src/config.js";
-import type { MarketStatus, Ticker } from "../src/gmo/types.js";
 import { Journal } from "../src/journal.js";
 import type { Candle } from "../src/market/candles.js";
 import { Notifier } from "../src/notify.js";
 import { RiskManager } from "../src/risk.js";
 import { freshState, StateStore } from "../src/state.js";
-import type { Decision, MarketSnapshot, Strategy } from "../src/strategy/types.js";
+import type { Decision, MarketSnapshot } from "../src/strategy/types.js";
 import { MINUTE, SECOND } from "../src/util/time.js";
-import { RULE, syntheticCandles, testConfig } from "./helpers.js";
+import { FakeFeed, FakeMarket, RULE, ScriptedStrategy, testConfig } from "./helpers.js";
 
 const M15 = 15 * MINUTE;
 const jst = (y: number, mo: number, d: number, h: number, mi = 0, s = 0) => Date.UTC(y, mo - 1, d, h - 9, mi, s);
-
-class FakeMarket implements MarketSource {
-  status_: MarketStatus = "OPEN";
-  bid = 150.0;
-  ask = 150.004;
-  async status() {
-    return this.status_;
-  }
-  async tickers(): Promise<Ticker[]> {
-    return [{ symbol: "USD_JPY", bid: this.bid, ask: this.ask, status: "OPEN", timestamp: "" }];
-  }
-  set(bid: number) {
-    this.bid = bid;
-    this.ask = Number((bid + 0.004).toFixed(3));
-  }
-}
-
-class FakeFeed implements CandleSource {
-  candles: Candle[];
-  refreshes = 0;
-  constructor(now: number) {
-    this.candles = syntheticCandles(700, Math.floor(now / M15) * M15 - M15);
-  }
-  async init() {}
-  async refresh() {
-    this.refreshes += 1;
-    return true;
-  }
-  expectedLastClosed(now: number) {
-    return Math.floor(now / M15) * M15 - M15;
-  }
-}
-
-/** 決めた順に判断を返す戦略 */
-class ScriptedStrategy implements Strategy {
-  readonly name: string;
-  calls: MarketSnapshot[] = [];
-  constructor(
-    private readonly next: (s: MarketSnapshot, n: number) => Partial<Decision>,
-    name = "ai",
-  ) {
-    this.name = name;
-  }
-  async decide(s: MarketSnapshot): Promise<Decision> {
-    this.calls.push(s);
-    const d = this.next(s, this.calls.length);
-    return { action: "HOLD", confidence: 50, reason: "テスト", source: "ai", usage: { model: "fake", inputTokens: 1, outputTokens: 1, costUsd: 0.01 }, ...d };
-  }
-}
 
 const buyNow = (s: MarketSnapshot): Partial<Decision> => ({ action: "BUY", confidence: 80, stopLoss: Number((s.ask - 0.15).toFixed(3)), takeProfit: Number((s.ask + 0.3).toFixed(3)) });
 

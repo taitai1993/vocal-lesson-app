@@ -11,7 +11,8 @@
     "paper": "tsc && node dist/src/main.js run",
     "live": "tsc && node dist/src/main.js run --live",
     "backtest": "tsc && node dist/src/main.js backtest",
-    "close-all": "tsc && node dist/src/main.js close-all"
+    "close-all": "tsc && node dist/src/main.js close-all",
+    "demo": "tsc && node dist/src/main.js demo"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.23.0",

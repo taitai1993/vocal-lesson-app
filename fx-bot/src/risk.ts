@@ -1,7 +1,7 @@
 // リスク管理：AI（や戦略）の判断を、本当に注文してよいかをプログラムで最終チェックする
 //   AI がどんな判断をしても、ここで決めたルールの外には出ない
 
-import { existsSync } from "node:fs";
+import { existsSync, rmSync, writeFileSync } from "node:fs";
 import type { Config } from "./config.js";
 import type { SymbolRule } from "./gmo/types.js";
 import type { Decision, MarketSnapshot } from "./strategy/types.js";
@@ -37,6 +37,8 @@ export class RiskManager {
   private readonly noEntry: { start: number; end: number }[];
   private readonly noNewFrom: number | null;
   private readonly closeAllAt: number | null;
+  /** 停止ファイルを使わないとき（テストなど）の停止スイッチ */
+  private stopFlag = false;
 
   constructor(
     private readonly cfg: Config,
@@ -62,7 +64,18 @@ export class RiskManager {
   }
 
   killSwitchOn(): boolean {
-    return this.killSwitchPath !== null && existsSync(this.killSwitchPath);
+    return this.killSwitchPath === null ? this.stopFlag : existsSync(this.killSwitchPath);
+  }
+
+  /** 新規注文の停止スイッチを入れる・切る（STOP ファイルを作る・消す） */
+  setKillSwitch(on: boolean) {
+    if (this.killSwitchPath === null) {
+      this.stopFlag = on;
+    } else if (on) {
+      writeFileSync(this.killSwitchPath, "新規注文を止めています。このファイルを消すと再開します\n");
+    } else {
+      rmSync(this.killSwitchPath, { force: true });
+    }
   }
 
   /** いま新規注文できない理由（停止ファイル・損失上限・連敗の休止・時間帯）。できるなら null */

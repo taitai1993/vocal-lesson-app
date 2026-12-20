@@ -2,7 +2,17 @@
 
 import { formatJst } from "./time.js";
 
-type Level = "INFO" | "WARN" | "ERROR" | "DEBUG";
+export type Level = "INFO" | "WARN" | "ERROR" | "DEBUG";
+
+export interface LogEntry {
+  time: number;
+  level: Level;
+  message: string;
+}
+
+/** 最近のログ（ダッシュボードに出す） */
+const HISTORY_MAX = 300;
+const history: LogEntry[] = [];
 
 let debugEnabled = process.env.FXBOT_DEBUG === "1";
 let quiet = false;
@@ -19,14 +29,21 @@ export function setLogQuiet(on: boolean) {
   quiet = on;
 }
 
+/** 最近のログ（古い順） */
+export function recentLogs(): LogEntry[] {
+  return history.slice();
+}
+
 function write(level: Level, message: string, detail?: unknown) {
-  if (quiet) return;
-  const head = `${formatJst(clock(), true)} [${level}] ${message}`;
-  let line = head;
+  const time = clock();
+  let text = message;
   if (detail !== undefined) {
-    const text = detail instanceof Error ? detail.message : typeof detail === "string" ? detail : JSON.stringify(detail);
-    line += ` ${text}`;
+    text += ` ${detail instanceof Error ? detail.message : typeof detail === "string" ? detail : JSON.stringify(detail)}`;
   }
+  history.push({ time, level, message: text });
+  if (history.length > HISTORY_MAX) history.splice(0, history.length - HISTORY_MAX);
+  if (quiet) return;
+  const line = `${formatJst(time, true)} [${level}] ${text}`;
   if (level === "ERROR" || level === "WARN") console.error(line);
   else console.log(line);
 }

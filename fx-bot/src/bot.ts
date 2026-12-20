@@ -61,6 +61,23 @@ export interface BotOptions {
   now?: () => number;
 }
 
+/** ダッシュボードに出す Bot の様子 */
+export interface BotStatus {
+  mode: "paper" | "live";
+  symbol: string;
+  strategy: string;
+  marketStatus: MarketStatus | "UNKNOWN";
+  /** 最後に取得したレート（市場が閉まっている間は、閉まる前のもの） */
+  quote: { bid: number; ask: number; time: number; usdJpy: number | null } | null;
+  /** AI の返事を待っているか */
+  evaluating: boolean;
+  startedAt: number;
+  lastEvalAt: number | null;
+  /** 次に足が確定する時刻（その少しあとに判断する） */
+  nextBarCloseAt: number;
+  lastError: { time: number; message: string } | null;
+}
+
 const STATUS_LABEL: Record<string, string> = { OPEN: "取引できます", CLOSE: "市場が閉まっています", MAINTENANCE: "メンテナンス中です" };
 const sideJa = (s: string) => (s === "BUY" ? "買い" : "売り");
 
@@ -77,6 +94,8 @@ export class Bot {
   private evaluating: Promise<void> | null = null;
   private lastSkipReason = "";
   private aiLimitNotified = false;
+  private startedAt = 0;
+  private lastError: { time: number; message: string } | null = null;
 
   constructor(private readonly o: BotOptions) {
     this.now = o.now ?? (() => Date.now());
@@ -162,6 +181,7 @@ export class Bot {
 
   /** Ctrl+C などで止めるまで動き続ける */
   async run(signal: AbortSignal): Promise<void> {
+    this.startedAt = this.now();
     await this.start();
     log.info(`監視を始めます（${this.o.broker.mode === "live" ? "本番" : "ペーパートレード"} / ${this.o.cfg.symbol} / ${intervalLabel(this.o.cfg.timeframe)} / 戦略: ${this.o.strategy.name}）`);
     void this.o.notifier.send(`▶️ FX Bot を起動しました（${this.o.broker.mode === "live" ? "本番" : "ペーパー"} / ${this.o.cfg.symbol}）`);
@@ -180,6 +200,7 @@ export class Bot {
           continue;
         }
         log.error("見回り中にエラーが起きました", errorText(e));
+        this.lastError = { time: this.now(), message: errorText(e) };
         this.o.journal.event("error", { message: errorText(e) });
         if (errors === 5) void this.o.notifier.send(`⚠️ エラーが続いています: ${errorText(e)}`, "loop-error");
         await sleep(Math.min(MINUTE, 2 * SECOND * errors), signal);
@@ -202,12 +223,48 @@ export class Bot {
     if (this.evaluating) await this.evaluating;
   }
 
+  /** いまの様子（ダッシュボード用） */
+  status(): BotStatus {
+    const now = this.now();
+    const q = this.lastQuote;
+    let usdJpy: number | null = null;
+    const r = q?.rates.get("USD_JPY");
+    if (r) usdJpy = (r.bid + r.ask) / 2;
+    return {
+      mode: this.o.broker.mode,
+      symbol: this.o.cfg.symbol,
+      strategy: this.o.strategy.name,
+      marketStatus: this.marketStatus,
+      quote: q ? { bid: q.bid, ask: q.ask, time: q.time, usdJpy } : null,
+      evaluating: this.evaluating !== null,
+      startedAt: this.startedAt,
+      lastEvalAt: this.state.lastEval?.time ?? null,
+      nextBarCloseAt: Math.floor(now / this.barMs) * this.barMs + this.barMs,
+      lastError: this.lastError,
+    };
+  }
+
+  /** 最後に取得したレート（円への換算に使うほかの通貨ペアも入っている） */
+  latestQuote(): Quote | null {
+    return this.lastQuote;
+  }
+
+  /** Bot のポジションをすべて決済する（ダッシュボードの「すべて決済」） */
+  async requestCloseAll(reason: string): Promise<{ closed: ClosedTrade[]; remaining: number }> {
+    if (this.marketStatus !== "OPEN") throw new Error("市場が閉まっているため、いまは決済できません");
+    const q = await this.fetchQuote();
+    if (!q) throw new Error("いまは取引できない状態のため、決済できません");
+    const closed = await this.closeAll(reason, q);
+    return { closed, remaining: this.o.broker.positions().length };
+  }
+
   // ---------------- 判断 ----------------
 
   private startEvaluation(trigger: "bar" | "volatility") {
     this.evaluating = this.evaluate(trigger)
       .catch((e) => {
         log.error("判断の処理でエラーが起きました", errorText(e));
+        this.lastError = { time: this.now(), message: errorText(e) };
         this.o.journal.event("error", { message: errorText(e) });
       })
       .finally(() => {
@@ -256,7 +313,8 @@ export class Bot {
     const decision = await strategy.decide(snapshot);
     if (strategy.name === "ai") risk.recordAiCall(decision.usage?.costUsd ?? 0);
     this.remember(decision, snapshot, now);
-    await this.lock.run(() => this.act(decision, snapshot));
+    const result = await this.lock.run(() => this.act(decision, snapshot));
+    this.o.journal.decisionResult(result);
     this.o.store.save();
   }
 
@@ -289,24 +347,32 @@ export class Bot {
     });
   }
 
-  /** 判断を実行する（鍵をかけた中で呼ぶ） */
-  private async act(d: Decision, s: MarketSnapshot): Promise<void> {
+  /** 判断を実行する（鍵をかけた中で呼ぶ）。何をしたかを短い文で返す */
+  private async act(d: Decision, s: MarketSnapshot): Promise<string> {
     const now = this.now();
     const q = this.lastQuote ?? null;
     const { risk, broker } = this.o;
-    if (!q) return;
+    if (d.error) return "判断できなかったため、何もしませんでした";
+    if (!q) return "レートが分からないため、何もしませんでした";
     const positions = broker.positions();
 
     if (positions.length) {
       if (d.action === "CLOSE") {
+        let total = 0;
+        let count = 0;
         for (const p of [...positions]) {
           const t = await broker.close(p, `判断による決済: ${d.reason.slice(0, 80)}`, q);
-          if (t) this.onClosed(t);
+          if (t) {
+            this.onClosed(t);
+            total += t.pnlJpy;
+            count += 1;
+          }
         }
+        return count ? `決済しました（損益 ${yen(total)}）` : "決済の結果を確認しています";
       }
-      return;
+      return d.action === "HOLD" ? "ポジションを持ったまま様子見" : "ポジションがあるため、新規注文はしません";
     }
-    if (d.action !== "BUY" && d.action !== "SELL") return;
+    if (d.action !== "BUY" && d.action !== "SELL") return d.action === "CLOSE" ? "ポジションがないため、何もしません" : "様子見";
 
     // AI の返事を待つ間に動いた分を反映するため、最新のレートでチェックし直す
     const fresh: MarketSnapshot = { ...s, bid: q.bid, ask: q.ask, spreadPips: toPips(q.ask - q.bid, this.o.pipSize) };
@@ -314,31 +380,37 @@ export class Bot {
     if (!v.ok) {
       log.info(`見送り: ${v.reason}`);
       this.o.journal.event("skip", { action: d.action, reason: v.reason });
-      return;
+      return `見送り: ${v.reason}`;
     }
     const equity = await broker.equityJpy(q);
     const size = risk.units(v.stopDistance, equity, quoteToJpy(q.symbol, q.rates), this.o.rule);
     if (!size.units) {
       log.info(`見送り: ${size.note}`);
       this.o.journal.event("skip", { action: d.action, reason: size.note });
-      return;
+      return `見送り: ${size.note}`;
     }
     const pos = await broker.open({ side: d.action, units: size.units, stopDistance: v.stopDistance, takeDistance: v.takeDistance, reason: d.reason }, q);
-    if (!pos) return;
+    if (!pos) return broker.pendingCount() ? "注文の結果を確認しています" : "注文が成立しませんでした（くわしくはログを見てください）";
     const dec = decimalsOf(this.o.rule.tickSize);
     const msg = `${sideJa(pos.side)} ${pos.units.toLocaleString("ja-JP")}通貨 @${fixed(pos.entryPrice, dec)}（損切り ${fixed(pos.stopLoss, dec)} / 利確 ${fixed(pos.takeProfit, dec)}）`;
     log.info(`新規: ${msg}`);
     this.o.journal.event("open", { ...pos });
     void this.o.notifier.send(`🟢 新規 ${this.o.cfg.symbol} ${msg}\n理由: ${d.reason}`);
+    return `新規: ${msg}`;
   }
 
-  private async closeAll(reason: string, q: Quote): Promise<void> {
+  private async closeAll(reason: string, q: Quote): Promise<ClosedTrade[]> {
+    const closed: ClosedTrade[] = [];
     await this.lock.run(async () => {
       for (const p of [...this.o.broker.positions()]) {
         const t = await this.o.broker.close(p, reason, q);
-        if (t) this.onClosed(t);
+        if (t) {
+          this.onClosed(t);
+          closed.push(t);
+        }
       }
     });
+    return closed;
   }
 
   private onClosed(t: ClosedTrade) {

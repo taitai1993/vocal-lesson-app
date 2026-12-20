@@ -13,7 +13,10 @@ import type {
   Side,
   SymbolRule,
 } from "../src/gmo/types.js";
+import type { CandleSource, MarketSource } from "../src/bot.js";
+import type { MarketStatus, Ticker } from "../src/gmo/types.js";
 import type { Candle } from "../src/market/candles.js";
+import type { Decision, MarketSnapshot, Strategy } from "../src/strategy/types.js";
 import { setLogQuiet } from "../src/util/log.js";
 
 if (process.env.FXBOT_TEST_LOG !== "1") setLogQuiet(true);
@@ -44,6 +47,61 @@ export function syntheticCandles(count: number, lastTime: number, intervalMs = 1
     out.push({ time, open, high, low, close });
   }
   return out;
+}
+
+// ---------------------------------------------------------------------------
+// 監視ループ用の偽物：相場・足・戦略
+// ---------------------------------------------------------------------------
+
+const M15 = 15 * 60_000;
+
+export class FakeMarket implements MarketSource {
+  status_: MarketStatus = "OPEN";
+  bid = 150.0;
+  ask = 150.004;
+  async status() {
+    return this.status_;
+  }
+  async tickers(): Promise<Ticker[]> {
+    return [{ symbol: "USD_JPY", bid: this.bid, ask: this.ask, status: "OPEN", timestamp: "" }];
+  }
+  set(bid: number) {
+    this.bid = bid;
+    this.ask = Number((bid + 0.004).toFixed(3));
+  }
+}
+
+export class FakeFeed implements CandleSource {
+  candles: Candle[];
+  refreshes = 0;
+  constructor(now: number) {
+    this.candles = syntheticCandles(700, Math.floor(now / M15) * M15 - M15);
+  }
+  async init() {}
+  async refresh() {
+    this.refreshes += 1;
+    return true;
+  }
+  expectedLastClosed(now: number) {
+    return Math.floor(now / M15) * M15 - M15;
+  }
+}
+
+/** 決めた順に判断を返す戦略 */
+export class ScriptedStrategy implements Strategy {
+  readonly name: string;
+  calls: MarketSnapshot[] = [];
+  constructor(
+    private readonly next: (s: MarketSnapshot, n: number) => Partial<Decision>,
+    name = "ai",
+  ) {
+    this.name = name;
+  }
+  async decide(s: MarketSnapshot): Promise<Decision> {
+    this.calls.push(s);
+    const d = this.next(s, this.calls.length);
+    return { action: "HOLD", confidence: 50, reason: "テスト", source: "ai", usage: { model: "fake", inputTokens: 1, outputTokens: 1, costUsd: 0.01 }, ...d };
+  }
 }
 
 // ---------------------------------------------------------------------------

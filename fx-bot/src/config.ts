@@ -79,6 +79,12 @@ export const DEFAULT_CONFIG = {
     /** ペーパートレードの最初の資金（円） */
     initialBalanceJpy: 100000,
   },
+  dashboard: {
+    /** 動いている間、ブラウザで見られる画面（ダッシュボード）を出す */
+    enabled: true,
+    /** http://localhost:3939 で開く（このパソコンからだけ開けます） */
+    port: 3939,
+  },
 };
 
 const effort = z.enum(["low", "medium", "high", "xhigh", "max"]);
@@ -125,6 +131,7 @@ const ConfigSchema = z
     }),
     technical: z.strictObject({ stopAtr: positive, takeAtr: positive, minAdx: nonNegative }),
     paper: z.strictObject({ initialBalanceJpy: positive }),
+    dashboard: z.strictObject({ enabled: z.boolean(), port: z.number().int().min(0).max(65535) }),
   });
 
 export type Config = z.infer<typeof ConfigSchema>;
