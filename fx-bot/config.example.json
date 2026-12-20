@@ -1,0 +1,47 @@
+{
+  "symbol": "USD_JPY",
+  "timeframe": "15min",
+  "higherTimeframe": "1hour",
+  "strategy": "ai",
+  "pollSeconds": 5,
+  "pipSize": 0,
+  "dataDir": "data",
+  "ai": {
+    "model": "claude-opus-5-5",
+    "effort": "medium",
+    "maxCallsPerDay": 150,
+    "volatilityTriggerAtr": 1,
+    "candlesToSend": 60,
+    "higherCandlesToSend": 30
+  },
+  "risk": {
+    "sizing": "fixed",
+    "units": 1000,
+    "riskPercent": 1,
+    "maxUnits": 10000,
+    "minConfidence": 60,
+    "minStopPips": 5,
+    "maxStopPips": 50,
+    "minRiskReward": 1,
+    "maxSpreadPips": 1.5,
+    "maxDailyLossJpy": 3000,
+    "maxConsecutiveLosses": 3,
+    "cooldownMinutes": 120,
+    "maxSlippagePips": 3
+  },
+  "schedule": {
+    "noEntryTimesJst": [
+      "05:00-08:00"
+    ],
+    "noNewEntriesFromJst": "FRI 23:00",
+    "closeAllAtJst": "SAT 04:00"
+  },
+  "technical": {
+    "stopAtr": 1.5,
+    "takeAtr": 2.5,
+    "minAdx": 20
+  },
+  "paper": {
+    "initialBalanceJpy": 100000
+  }
+}

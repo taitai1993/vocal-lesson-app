@@ -41,3 +41,7 @@
 - TypeScript + Vite。ピッチ検出は [pitchy](https://github.com/ianprime0509/pitchy)（McLeod Pitch Method）
 - `npm run build` で `docs/` に出力 → GitHub Pages の公開元は「main ブランチの `/docs`」
 - ローカル確認：`npm install && npm run dev`
+
+## 同じリポジトリにある別のツール
+
+- [fx-bot/](fx-bot/README.md)：GMOコインの外国為替FXで、Claude が相場を判断して自動売買するツール（このアプリとは独立して動きます）

@@ -1,0 +1,27 @@
+{
+  "name": "fx-bot",
+  "version": "0.1.0",
+  "description": "GMOコイン 外国為替FX の AI 自動売買ツール（Claude が相場を判断）",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "build": "tsc",
+    "test": "tsc && node --test \"dist/test/*.test.js\"",
+    "check": "tsc && node dist/src/main.js check",
+    "paper": "tsc && node dist/src/main.js run",
+    "live": "tsc && node dist/src/main.js run --live",
+    "backtest": "tsc && node dist/src/main.js backtest",
+    "close-all": "tsc && node dist/src/main.js close-all"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.23.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "typescript": "^7.1.2"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}
