@@ -1,12 +1,12 @@
 // 「今日」画面：今日の練習メニューと連続日数、声のプロフィールを表示する
 
 import { streakDays } from "./analysis";
-import { taskBenefit } from "./benefits";
+import { BENEFITS, taskBenefit } from "./benefits";
 import { dayKey, loadHistory } from "./history";
 import { labelJa } from "./notes";
 import { can } from "./plans";
 import { loadProfile } from "./profile";
-import { buildMenu, type Task } from "./today";
+import { buildMenu, focusTask, tomorrowMenu, type Task } from "./today";
 import { $ } from "./util";
 
 export class TodayView {
@@ -17,12 +17,28 @@ export class TodayView {
     return buildMenu(loadHistory(), loadProfile(), can);
   }
 
+  /** 今日のメニューを終えた人に、このあと何をすればよいかを案内する */
+  private renderAfter(tasks: Task[], finished: boolean) {
+    $("after").hidden = !finished;
+    if (!finished) return;
+    const all = loadHistory();
+    const focus = focusTask(tasks, all);
+    const b = focus ? taskBenefit(focus) : BENEFITS.range;
+    $("after-gain").textContent = focus ? `今日の練習の中で、これから一番伸ばせるのは「${b.gain}」です。` : "";
+    $("after-song").textContent = b.trySong;
+    $("after-tomorrow").textContent = tomorrowMenu(all, loadProfile(), can)
+      .map((t) => t.title)
+      .join("・");
+  }
+
   render() {
     const tasks = this.menu();
     const done = tasks.filter((t) => t.done).length;
     $("today-count").textContent = `${done}/${tasks.length}`;
     $("today-fill").style.width = `${(done / tasks.length) * 100}%`;
     $("today-msg").textContent = done === tasks.length ? "🎉 今日のメニューをすべて終えました！おつかれさまでした。" : "";
+
+    this.renderAfter(tasks, done === tasks.length);
 
     const next = tasks.find((t) => !t.done);
     $("today-tasks").replaceChildren(

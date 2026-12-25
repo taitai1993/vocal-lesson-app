@@ -60,7 +60,12 @@ async function openTask(task: Task) {
 
 today.onOpen = (task) => void openTask(task);
 document.getElementById("today-range")!.addEventListener("click", () => void show("range"));
-nextBar.addEventListener("click", () => void (nextTask ? openTask(nextTask) : show("today")));
+$("after-records").addEventListener("click", () => void show("records"));
+nextBar.addEventListener("click", async () => {
+  if (nextTask) return openTask(nextTask);
+  await show("today");
+  $("after").scrollIntoView({ block: "start" }); // メニューの下にある「このあとは？」をすぐ見せる
+});
 
 onRecordAdded(() => {
   if (!guided) return;
@@ -69,7 +74,7 @@ onRecordAdded(() => {
   nextTask = left[0] ?? null;
   nextBar.textContent = nextTask
     ? `今日のメニュー ${tasks.length - left.length}/${tasks.length}　次：${nextTask.title} →`
-    : "🎉 今日のメニューをすべて終えました！";
+    : "🎉 今日のメニュー完了！　このあとは？ →";
   nextBar.hidden = false;
 });
 

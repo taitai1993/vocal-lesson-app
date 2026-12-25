@@ -97,3 +97,25 @@ export function buildMenu(all: PracticeRecord[], profile: VoiceProfile | null, c
   }
   return tasks;
 }
+
+/** 今日やった練習の中で、いちばん点数が低かったもの（＝次に伸ばしたい力）。点数の付く練習がなければ null */
+export function focusTask(tasks: Task[], all: PracticeRecord[], now = new Date()): Task | null {
+  const today = dayKey(now.toISOString());
+  const todays = all.filter((r) => dayKey(r.at) === today);
+  const scored = tasks.flatMap((t) => {
+    if (t.kind === "range") return [];
+    const name = t.kind === "scale" ? (t.patternId === WEAK_ID ? WEAK_NAME : PATTERNS.find((p) => p.id === t.patternId)?.name) : null;
+    const scores = todays.flatMap((r) =>
+      (t.kind === "longtone" && r.type === "longtone") || (r.type === "scale" && r.pattern === name) ? (r.score > 0 ? [r.score] : []) : [],
+    );
+    return scores.length ? [{ t, avg: scores.reduce((a, b) => a + b, 0) / scores.length }] : [];
+  });
+  return scored.sort((a, b) => a.avg - b.avg)[0]?.t ?? null;
+}
+
+/** 今日の記録をふまえた、明日のメニュー */
+export function tomorrowMenu(all: PracticeRecord[], profile: VoiceProfile | null, can: (f: Feature) => boolean, now = new Date()): Task[] {
+  const d = new Date(now);
+  d.setDate(d.getDate() + 1);
+  return buildMenu(all, profile, can, d);
+}

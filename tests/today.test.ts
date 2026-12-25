@@ -3,7 +3,7 @@ import { streakDays } from "../src/analysis";
 import type { PracticeRecord, ScaleRecord } from "../src/history";
 import { PATTERNS, WEAK_NAME } from "../src/patterns";
 import type { VoiceProfile } from "../src/profile";
-import { buildMenu, type Task } from "../src/today";
+import { buildMenu, focusTask, tomorrowMenu, type Task } from "../src/today";
 
 const now = new Date("2026-12-25T20:00:00");
 const all = () => true;
@@ -76,5 +76,22 @@ describe("連続日数", () => {
     expect(streakDays(new Set(["2026-12-22", "2026-12-23", "2026-12-24"]), now)).toBe(3);
     expect(streakDays(new Set(["2026-12-23", "2026-12-25"]), now)).toBe(1);
     expect(streakDays(new Set(), now)).toBe(0);
+  });
+});
+
+describe("メニューを終えたあと", () => {
+  const p = profile("2026-12-20T10:00:00");
+  it("今日やった練習のうち、点数が低いものを次に伸ばす力にする", () => {
+    const recs = [longtone("2026-12-25T10:00:00", 60), longtone("2026-12-25T10:01:00", 70), scale("2026-12-25T10:02:00", 90), scale("2026-12-24T10:00:00", 10)];
+    expect(focusTask(buildMenu(recs, p, all, now), recs, now)?.kind).toBe("longtone");
+    const other = [longtone("2026-12-25T10:00:00", 95), scale("2026-12-25T10:02:00", 60)];
+    expect(focusTask(buildMenu(other, p, all, now), other, now)?.kind).toBe("scale");
+  });
+  it("点数の付く練習をしていなければ null", () => expect(focusTask(buildMenu([], p, all, now), [], now)).toBeNull());
+  it("明日のメニューは、今日の結果をふまえて、まだ済んでいない状態で出す", () => {
+    const recs = [scale("2026-12-25T10:00:00", 80), longtone("2026-12-25T10:01:00"), longtone("2026-12-25T10:02:00")];
+    const m = tomorrowMenu(recs, p, all, now);
+    expect(m.every((t) => !t.done)).toBe(true);
+    expect(scaleTask(m).patternId).not.toBe("three"); // 平均70点を超えたので、次のパターンに進む
   });
 });

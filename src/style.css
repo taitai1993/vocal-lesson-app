@@ -1123,3 +1123,30 @@ button {
     font-size: 11px;
   }
 }
+
+/* 今日のメニューを終えたあとの案内 */
+.after[hidden] {
+  display: none;
+}
+
+.after p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.after ol {
+  display: grid;
+  gap: 12px;
+  margin: 12px 0;
+  padding-left: 22px;
+}
+
+.after .ghost {
+  margin-top: 8px;
+}
+
+.after .after-next {
+  padding-top: 10px;
+  border-top: 1px solid #334155;
+}
