@@ -38,6 +38,15 @@
           <p class="hint" id="today-streak-msg"></p>
         </section>
 
+        <section class="card install" id="install" hidden>
+          <h2>ホーム画面に追加しましょう</h2>
+          <p class="hint" id="install-text"></p>
+          <div class="row">
+            <button class="ghost" id="install-add" type="button" hidden>追加する</button>
+            <button class="ghost" id="install-close" type="button">閉じる</button>
+          </div>
+        </section>
+
         <section class="card">
           <h2>あなたの声</h2>
           <p class="today-voice" id="today-voice"></p>
@@ -130,6 +139,7 @@
             <button class="ai-btn" id="ai-btn" type="button">🤖 AIコーチに講評してもらう</button>
             <div class="ai-out" id="ai-out" hidden></div>
             <p class="ai-note" id="ai-note"></p>
+            <div class="shop" id="ai-shop" hidden></div>
           </div>
         </section>
 
@@ -235,6 +245,17 @@
           <button class="ai-btn" id="weekly-btn" type="button">🤖 週間レポートを作る</button>
         </section>
 
+        <section class="card" id="quota" hidden>
+          <h2>AI講評の残り回数</h2>
+          <dl class="rc-facts">
+            <dt id="quota-plan-label">プランの分</dt><dd id="quota-plan">–</dd>
+            <dt>追加チケット</dt><dd id="quota-tickets">–</dd>
+            <dt>お客様番号</dt><dd id="quota-number">–</dd>
+          </dl>
+          <p class="hint" id="quota-note"></p>
+          <div class="shop" id="quota-shop"></div>
+        </section>
+
         <section class="card">
           <h2>音階練習の点数</h2>
           <div class="chart" id="chart-score"></div>
@@ -259,7 +280,7 @@
 
         <section class="card">
           <h2>バックアップ</h2>
-          <p class="hint">記録はこのスマホのブラウザの中だけに保存されています。機種変更の前や、ブラウザのデータを消す前に書き出しておくと、あとで読み込んで元に戻せます。</p>
+          <p class="hint">記録はこのスマホのブラウザの中だけに保存されています。機種変更の前や、ブラウザのデータを消す前に書き出しておくと、あとで読み込んで元に戻せます。追加チケットの引き継ぎにも使うので、ファイルはほかの人に渡さないでください。</p>
           <div class="row">
             <button class="ghost" id="backup-export" type="button">記録を書き出す</button>
             <button class="ghost" id="backup-import" type="button">記録を読み込む</button>

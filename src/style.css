@@ -878,3 +878,58 @@ button {
   margin-top: 8px;
   padding: 12px;
 }
+
+/* 追加チケット */
+.shop[hidden] {
+  display: none;
+}
+
+.shop {
+  margin-top: 10px;
+}
+
+.shop-head {
+  margin: 0 0 6px;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.packs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.pack {
+  padding: 10px;
+  border-radius: 12px;
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.pack:disabled {
+  opacity: 0.6;
+}
+
+.pack strong,
+.pack small {
+  display: block;
+}
+
+.pack small {
+  color: var(--muted);
+}
+
+#quota-number {
+  user-select: all;
+  -webkit-user-select: all;
+  font-variant-numeric: tabular-nums;
+}
+
+.install[hidden] {
+  display: none;
+}
+
+.install {
+  border: 1px solid var(--accent);
+}

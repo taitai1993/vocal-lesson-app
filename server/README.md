@@ -14,8 +14,10 @@
 | APIキーの保管 | Secret Manager に保存し、実行時に環境変数として渡す。コードや GitHub には入れない |
 | 呼び出し元の制限 | `ALLOWED_ORIGINS`（初期値: `https://taitai1993.github.io`）以外のサイトからは 403 |
 | 入力チェック | 決まった形の数字データだけ受け付ける（自由な文章は受け付けない）。10KB 超は拒否 |
-| 使いすぎ防止 | 1つの IP から1時間に10回まで、全体で1日50回まで（環境変数で変更可） |
-| 台数の固定 | `--max-instances 1`（上の回数制限を確実に効かせるため） |
+| 使いすぎ防止 | 1人ごとにプランの回数まで。1つの IP から1時間に10回まで、全体で1日50回まで（環境変数で変更可。買ったチケットの分は全体の上限に含めない） |
+| 残り回数の保存 | Firestore に保存するので、サーバーが休止しても数え直しにならない |
+| 利用者の見分け方 | アプリが作るランダムな鍵だけ。名前やメールアドレスは集めない。サーバーには鍵そのものも保存しない |
+| 台数の固定 | `--max-instances 1`（IP ごとの制限を確実に効かせるため） |
 
 ## デプロイ手順（Google Cloud Run）
 
@@ -42,6 +44,17 @@ bash deploy.sh
 cd vocal-lesson-app && git pull && cd server && bash deploy.sh
 ```
 
+## 追加チケットを付ける
+生徒から代金を受け取ったあとなどに、Cloud Shell で実行します。お客様番号は、アプリの「記録」画面に出ています。
+```bash
+cd ~/vocal-lesson-app/server
+bash grant.sh ABCD-EFGH-JKMN 5          # 5回分を付ける
+bash grant.sh ABCD-EFGH-JKMN 5 second   # 同じ日に同じ回数をもう一度付けるときは、受付番号を足す
+```
+- まちがえて2回実行しても、二重には付きません
+- 有効期限は180日です。6か月以上にすると資金決済法の規制にかかる可能性があるため、延ばさないでください
+- AI講評を一度も使っていない番号には付けられません（番号の打ちまちがいを防ぐため）
+
 ## よく使う操作
 ```bash
 # APIキーを差し替える
@@ -60,6 +73,8 @@ gcloud run services logs read vocal-coach-api --region asia-northeast1 --limit 5
 |---|---|---|
 | `ANTHROPIC_API_KEY` | （必須） | Claude の APIキー。Secret Manager から渡す |
 | `ALLOWED_ORIGINS` | `https://taitai1993.github.io,…localhost` | 呼び出しを許可するサイト（カンマ区切り） |
+| `STORE` | `memory` | 残り回数の保存場所。`deploy.sh` では `firestore` にする |
+| `DEFAULT_PLAN` | `premium` | プランが決まっていない人の扱い（ベータ版は全員プレミアム） |
 | `DAILY_LIMIT` | `50` | 1日あたりの講評回数の上限（全体） |
 | `PER_IP_PER_HOUR` | `10` | 1つの IP からの1時間あたりの上限 |
 | `COACH_MODEL` | `claude-opus-5-5` | 使う Claude のモデル |
@@ -75,7 +90,17 @@ npm install
 ANTHROPIC_API_KEY=sk-ant-... npm run dev   # http://localhost:8080
 ```
 
+## テスト
+```bash
+npm test   # Firestore のエミュレーターが動いていれば FIRESTORE_EMULATOR_HOST を付けると、そちらでも確かめる
+```
+
 ## API
+どれも `Authorization: Bearer <アプリが作った鍵>` が必要です。返り値には残り回数 `quota` も入ります。
+プランの回数がないときは 402 を返し、`?ticket=1` を付けて呼ぶと追加チケットを1回使います。AIの呼び出しに失敗したら回数は戻します。
+
+`GET /api/quota` → `{ "quota": { "plan": { "left", "limit", "per" }, "tickets", "ticketsExpireAt", "weeklyNextAt", "number" } }`
+
 `POST /api/advice`
 ```json
 {

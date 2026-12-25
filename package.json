@@ -4,9 +4,9 @@
   "description": "ボーカルレッスンアプリ",
   "scripts": {
     "dev": "vite --host",
-    "build": "tsc && vitest run && vite build",
+    "build": "tsc && vitest run --dir tests && vite build",
     "preview": "vite preview --host",
-    "test": "vitest run"
+    "test": "vitest run --dir tests"
   },
   "repository": {
     "type": "git",

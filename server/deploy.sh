@@ -11,6 +11,7 @@ REGION="${REGION:-asia-northeast1}"            # 東京
 SERVICE="${SERVICE:-vocal-coach-api}"
 SECRET="${SECRET:-anthropic-api-key}"
 ALLOWED_ORIGINS="${ALLOWED_ORIGINS:-https://taitai1993.github.io}"
+DEFAULT_PLAN="${DEFAULT_PLAN:-premium}"          # ベータ版は全員プレミアム扱い
 
 PROJECT_ID="$(gcloud config get-value project 2>/dev/null || true)"
 if [[ -z "${PROJECT_ID}" ]]; then
@@ -21,7 +22,7 @@ fi
 echo "▶ プロジェクト: ${PROJECT_ID} / リージョン: ${REGION}"
 
 echo "▶ 必要なサービスを有効にしています（初回は1〜2分かかります）"
-gcloud services enable run.googleapis.com cloudbuild.googleapis.com artifactregistry.googleapis.com secretmanager.googleapis.com --quiet
+gcloud services enable run.googleapis.com cloudbuild.googleapis.com artifactregistry.googleapis.com secretmanager.googleapis.com firestore.googleapis.com --quiet
 
 PROJECT_NUMBER="$(gcloud projects describe "${PROJECT_ID}" --format='value(projectNumber)')"
 RUNTIME_SA="${PROJECT_NUMBER}-compute@developer.gserviceaccount.com"
@@ -37,7 +38,15 @@ else
   echo "▶ APIキーは保存済みです（変更したいときは README の手順を参照）"
 fi
 
+# AI講評の残り回数と追加チケットを保存するデータベース
+if ! gcloud firestore databases describe --database="(default)" >/dev/null 2>&1; then
+  echo "▶ データベース（Firestore）を作っています"
+  gcloud firestore databases create --database="(default)" --location="${REGION}" --type=firestore-native --quiet >/dev/null
+fi
+
 echo "▶ 権限を設定しています"
+gcloud projects add-iam-policy-binding "${PROJECT_ID}" \
+  --member="serviceAccount:${RUNTIME_SA}" --role=roles/datastore.user --condition=None --quiet >/dev/null
 gcloud secrets add-iam-policy-binding "${SECRET}" \
   --member="serviceAccount:${RUNTIME_SA}" --role=roles/secretmanager.secretAccessor --quiet >/dev/null
 # ソースからのビルドに使うアカウントにビルド権限を付ける（新しいプロジェクトで必要）
@@ -53,7 +62,7 @@ gcloud run deploy "${SERVICE}" \
   --memory 512Mi \
   --timeout 120 \
   --set-secrets "ANTHROPIC_API_KEY=${SECRET}:latest" \
-  --set-env-vars "^@^ALLOWED_ORIGINS=${ALLOWED_ORIGINS}" \
+  --set-env-vars "^@^ALLOWED_ORIGINS=${ALLOWED_ORIGINS}@STORE=firestore@DEFAULT_PLAN=${DEFAULT_PLAN}" \
   --quiet
 
 URL="$(gcloud run services describe "${SERVICE}" --region "${REGION}" --format='value(status.url)')"

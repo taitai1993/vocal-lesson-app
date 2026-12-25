@@ -1,8 +1,9 @@
 // AIコーチ（Claude）の講評を、自分たちのサーバー経由で受け取って表示する
 // APIキーはサーバー側だけにあり、アプリには入っていない
 
-import { aiQuota, countAiUse } from "./aiusage";
+import { accountKey } from "./account";
 import { dayKey, loadHistory, type RangeRecord, type ScaleRecord } from "./history";
+import { periodName, rememberQuota, renderShop, ticketText, type Quota } from "./quota";
 import type { NoteResult } from "./score";
 import { $ } from "./util";
 
@@ -55,21 +56,42 @@ function list(items: string[]): HTMLElement {
   return ul;
 }
 
-/** 自分たちのサーバーを呼んで、AIの講評を受け取る */
-export async function postCoach(path: "/api/advice" | "/api/weekly", body: unknown): Promise<Advice> {
+export class CoachRequestError extends Error {
+  constructor(
+    message: string,
+    readonly quota?: Quota,
+  ) {
+    super(message);
+  }
+}
+
+async function call(path: string, init: RequestInit = {}): Promise<{ advice?: Advice; quota?: Quota }> {
   let res: Response;
   try {
-    res = await fetch(`${API_URL}${path}`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-    });
+    res = await fetch(`${API_URL}${path}`, { ...init, headers: { ...init.headers, Authorization: `Bearer ${accountKey()}` } });
   } catch {
-    throw new Error("サーバーにつながりませんでした。電波の良い所でもう一度お試しください。");
+    throw new CoachRequestError("サーバーにつながりませんでした。電波の良い所でもう一度お試しください。");
   }
-  const data = (await res.json().catch(() => ({}))) as { advice?: Advice; error?: string };
-  if (!res.ok || !data.advice) throw new Error(data.error ?? `エラーが起きました（${res.status}）`);
-  return data.advice;
+  const data = (await res.json().catch(() => ({}))) as { advice?: Advice; quota?: Quota; error?: string };
+  if (data.quota) rememberQuota(data.quota);
+  if (!res.ok) throw new CoachRequestError(data.error ?? `エラーが起きました（${res.status}）`, data.quota);
+  return data;
+}
+
+/** AIの講評を受け取る。useTicket は、本人が「チケットを使う」ボタンを押したときだけ true にする */
+export async function postCoach(path: "/api/advice" | "/api/weekly", body: unknown, useTicket: boolean): Promise<{ advice: Advice; quota?: Quota }> {
+  const data = await call(`${path}${useTicket ? "?ticket=1" : ""}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  if (!data.advice) throw new CoachRequestError("AIの返答を読み取れませんでした。もう一度お試しください。");
+  return { advice: data.advice, quota: data.quota };
+}
+
+/** 残り回数を聞く。つながらなければ null */
+export async function fetchQuota(): Promise<Quota | null> {
+  return (await call("/api/quota").catch(() => null))?.quota ?? null;
 }
 
 /** 講評を画面に描く（文字は textContent で入れるので、HTMLとして解釈されない） */
@@ -98,7 +120,10 @@ export class AiCoach {
   private btn = $<HTMLButtonElement>("ai-btn");
   private out = $("ai-out");
   private note = $("ai-note");
+  private shop = $("ai-shop");
   private current: PracticeResult | null = null;
+  private useTicket = false;
+  private busy = false;
 
   constructor() {
     this.btn.addEventListener("click", () => void this.request());
@@ -111,23 +136,39 @@ export class AiCoach {
     this.out.hidden = true;
     this.out.replaceChildren();
     this.btn.hidden = false;
-    this.btn.textContent = "🤖 AIコーチに講評してもらう";
-    this.showQuota();
+    this.showQuota(null);
+    if (!API_URL) return;
+    void fetchQuota().then((q) => {
+      if (this.current === result && !this.busy) this.showQuota(q);
+    });
   }
 
-  /** 残り回数を表示し、使い切っていたらボタンを押せなくする */
-  private showQuota() {
-    const q = aiQuota();
-    this.btn.disabled = q.left === 0;
-    this.note.textContent =
-      q.left > 0
-        ? `${q.unit}はあと${q.left}回使えます`
-        : `${q.unit}の${q.limit}回を使い切りました。${q.unit === "今日" ? "明日" : "来月"}また使えます。`;
+  /** 残り回数に合わせて、ボタンと案内を変える */
+  private showQuota(q: Quota | null | undefined) {
+    this.useTicket = false;
+    this.shop.hidden = true;
+    this.btn.disabled = false;
+    this.btn.textContent = "🤖 AIコーチに講評してもらう";
+    if (!q) {
+      this.note.textContent = ""; // 残り回数が分からなくても押せる（最後はサーバーが判定する）
+    } else if (q.plan.left > 0) {
+      this.note.textContent = `${periodName(q)}はあと${q.plan.left}回使えます`;
+    } else if (q.tickets > 0) {
+      this.useTicket = true;
+      this.btn.textContent = "🎟 追加チケットを1回使って講評してもらう";
+      this.note.textContent = `${periodName(q)}の${q.plan.limit}回は使い切りました。追加チケットの残り：${ticketText(q)}`;
+    } else {
+      this.btn.disabled = true;
+      this.note.textContent = `${periodName(q)}の${q.plan.limit}回を使い切りました。${q.plan.per === "day" ? "明日" : "来月"}また使えます。`;
+      renderShop(this.shop);
+      this.shop.hidden = false;
+    }
   }
 
   private async request() {
     if (!this.current) return;
     const r = this.current;
+    this.busy = true;
     const history = loadHistory();
     const recentScores = history
       .filter((h): h is ScaleRecord => h.type === "scale")
@@ -146,7 +187,7 @@ export class AiCoach {
     this.btn.textContent = "AIコーチが考えています…（10〜30秒ほど）";
     this.note.textContent = "";
     try {
-      const advice = await postCoach("/api/advice", {
+      const { advice, quota } = await postCoach("/api/advice", {
         patternId: r.patternId,
         root: r.root,
         score: r.score,
@@ -157,14 +198,17 @@ export class AiCoach {
         })),
         recentScores,
         range,
-      });
-      countAiUse();
-      if (this.current !== r) return this.showQuota(); // 待っている間に次の結果が出ていたら、前の講評は出さない
+      }, this.useTicket);
+      this.busy = false;
+      if (this.current !== r) return this.showQuota(quota); // 待っている間に次の結果が出ていたら、前の講評は出さない
       renderAdvice(this.out, advice);
-      this.note.textContent = `※ AIによる講評です。参考としてお使いください。（${aiQuota().unit}の残り${aiQuota().left}回）`;
+      this.note.textContent = `※ AIによる講評です。参考としてお使いください。${quota ? `（残り：${periodName(quota)}${quota.plan.left}回・追加チケット${quota.tickets}回）` : ""}`;
       this.btn.hidden = true;
     } catch (e) {
+      this.busy = false;
       if (this.current !== r) return;
+      const quota = (e as CoachRequestError).quota;
+      if (quota) return this.showQuota(quota); // 回数がなかったときは、残り回数の案内に切り替える
       this.note.textContent = (e as Error).message;
       this.btn.disabled = false;
       this.btn.textContent = "🤖 もう一度ためす";

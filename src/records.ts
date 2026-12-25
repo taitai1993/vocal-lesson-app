@@ -200,8 +200,11 @@ export class RecordsView {
       fileInput.value = "";
       if (!file) return;
       try {
-        const n = await importBackup(file);
-        msg.textContent = n ? `✅ ${n}件の記録を読み込みました。` : "新しく足す記録はありませんでした（すでに入っています）。";
+        const r = await importBackup(file);
+        msg.textContent =
+          (r.added ? `✅ ${r.added}件の記録を読み込みました。` : "新しく足す記録はありませんでした（すでに入っています）。") +
+          (r.tickets === "moved" ? "AI講評の残り回数とチケットも引き継ぎました。" : "") +
+          (r.tickets === "kept" ? "このスマホに追加チケットが残っているため、チケットは今のものをそのまま使います。" : "");
         this.render();
       } catch (e) {
         msg.textContent = (e as Error).message;

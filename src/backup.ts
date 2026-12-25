@@ -1,8 +1,10 @@
 // 記録のバックアップ（ファイルに書き出す）と復元（ファイルから読み込む）
 // 機種変更やブラウザのデータ削除に備えるため。ファイルはこのスマホに保存され、どこにも送らない
 
+import { restoreKey, savedKey, validKey } from "./account";
 import { loadHistory, saveHistory, type PracticeRecord } from "./history";
 import { loadProfile, saveProfile, type VoiceProfile } from "./profile";
+import { forgetQuota, lastKnownTickets } from "./quota";
 import { shareOrDownload } from "./share";
 
 const APP_ID = "vocal-lesson-app";
@@ -13,6 +15,7 @@ interface BackupFile {
   exportedAt: string;
   history: PracticeRecord[];
   profile: VoiceProfile | null;
+  account?: string | null; // 追加チケットを引き継ぐための鍵
 }
 
 export async function exportBackup(): Promise<"shared" | "downloaded" | "cancelled"> {
@@ -22,6 +25,7 @@ export async function exportBackup(): Promise<"shared" | "downloaded" | "cancell
     exportedAt: new Date().toISOString(),
     history: loadHistory(),
     profile: loadProfile(),
+    account: savedKey(),
   };
   const d = new Date();
   const name = `voitore-backup-${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, "0")}${String(d.getDate()).padStart(2, "0")}.json`;
@@ -75,8 +79,8 @@ function validProfile(p: unknown): p is VoiceProfile {
   return isMidi(x.low) && isMidi(x.high) && isMidi(x.scaleRoot) && isMidi(x.longToneNote) && typeof x.type === "string" && x.type.length <= 50 && isDate(x.at);
 }
 
-/** バックアップを読み込んで、今の記録に足す（同じ記録は二重にしない）。足した件数を返す */
-export async function importBackup(file: File): Promise<number> {
+/** バックアップを読み込んで、今の記録に足す（同じ記録は二重にしない）。足した件数と、チケットを引き継いだかを返す */
+export async function importBackup(file: File): Promise<{ added: number; tickets: "moved" | "kept" | "same" }> {
   if (file.size > 5_000_000) throw new Error("ファイルが大きすぎます。");
   let data: Partial<BackupFile>;
   try {
@@ -99,5 +103,16 @@ export async function importBackup(file: File): Promise<number> {
 
   const now = loadProfile();
   if (validProfile(data.profile) && (!now || data.profile.at > now.at)) saveProfile(data.profile);
-  return added.length;
+
+  let tickets: "moved" | "kept" | "same" = "same";
+  if (validKey(data.account) && data.account !== savedKey()) {
+    // このスマホに買ったチケットが残っているときは、上書きして失わないよう、今の鍵を残す
+    if (lastKnownTickets() > 0) tickets = "kept";
+    else {
+      restoreKey(data.account);
+      forgetQuota();
+      tickets = "moved";
+    }
+  }
+  return { added: added.length, tickets };
 }

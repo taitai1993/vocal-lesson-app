@@ -32,13 +32,13 @@ export const FEATURE_PLAN = {
 
 export type Feature = keyof typeof FEATURE_PLAN;
 
-/** AI講評の回数の上限 */
-export const AI_LIMIT: Record<Plan, { perMonth?: number; perDay?: number }> = {
-  free: { perMonth: 3 },
-  light: { perMonth: 10 },
-  standard: { perDay: 1 },
-  premium: { perDay: 3 },
-};
+// AI講評の回数の上限は、サーバー側（server/src/ledger.ts の PLAN_LIMIT）で決めて数えている
+
+/** 回数を使い切ったあとに買える追加チケット（価格は案。1回あたりがプランより割安にならないようにする） */
+export const TICKET_PACKS = [
+  { count: 5, price: 200 },
+  { count: 20, price: 700 },
+];
 
 export function isBeta(): boolean {
   return BETA;

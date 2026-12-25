@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { nextWeeklyDate, quotaFor } from "../src/aiusage";
 import { streakDays } from "../src/analysis";
 import type { PracticeRecord, ScaleRecord } from "../src/history";
 import { PATTERNS, WEAK_NAME } from "../src/patterns";
@@ -69,25 +68,6 @@ describe("今日のメニュー", () => {
     const m = buildMenu([scale("2026-12-24T10:00:00", 95, nameOf("three"), 35)], profile("2026-01-01T10:00:00"), free, now);
     expect(m).toHaveLength(1);
     expect(m[0]).toMatchObject({ kind: "scale", patternId: "three", root: null });
-  });
-});
-
-describe("AI講評の回数", () => {
-  it("1日ごとの上限は、日が変わると戻る", () => {
-    const uses = ["2026-12-24T10:00:00", "2026-12-25T10:00:00", "2026-12-25T11:00:00"];
-    expect(quotaFor("premium", uses, now)).toEqual({ left: 1, limit: 3, unit: "今日" });
-    expect(quotaFor("standard", uses, now).left).toBe(0);
-  });
-
-  it("無料は月3回まで。先月の分は数えない", () => {
-    const uses = ["2026-11-30T10:00:00", "2026-12-01T10:00:00", "2026-12-25T10:00:00"];
-    expect(quotaFor("free", uses, now)).toEqual({ left: 1, limit: 3, unit: "今月" });
-  });
-
-  it("週間レポートは7日後から作れる", () => {
-    expect(nextWeeklyDate(null, now)).toBeNull();
-    expect(nextWeeklyDate("2026-12-25T10:00:00", now)?.getDate()).toBe(1);
-    expect(nextWeeklyDate("2026-12-18T23:00:00", now)).toBeNull();
   });
 });
 

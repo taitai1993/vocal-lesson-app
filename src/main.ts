@@ -1,5 +1,6 @@
 import "./style.css";
 import { PitchListener } from "./audio";
+import { setupInstall } from "./install";
 import { LongToneMode } from "./longtone";
 import { MeterMode } from "./meter";
 import { onRecordAdded } from "./history";
@@ -85,6 +86,7 @@ async function show(name: View) {
 }
 
 tabs.forEach((t) => t.addEventListener("click", () => void show(t.dataset.view as View)));
+setupInstall();
 void show("today"); // 開いたらまず、今日やることを見せる
 
 // 別のアプリに切り替えたらマイクを止める（電池とプライバシーのため）
