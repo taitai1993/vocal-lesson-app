@@ -229,7 +229,7 @@ select {
   overflow: hidden;
 }
 
-#timebar-fill {
+.timebar > div {
   height: 100%;
   width: 0;
   background: var(--ok);
@@ -761,4 +761,120 @@ button {
 
 .rec .hint {
   margin: 4px 0 0;
+}
+
+/* 今日のメニュー */
+.today-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.today-count {
+  font-weight: 800;
+  color: var(--accent);
+}
+
+.tasks {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.task {
+  display: grid;
+  grid-template-columns: 28px 1fr auto;
+  align-items: center;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 12px;
+  text-align: left;
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.task.next {
+  background: rgba(129, 140, 248, 0.16);
+  outline: 1px solid var(--accent);
+}
+
+.task.done {
+  opacity: 0.6;
+}
+
+.task-mark {
+  font-size: 18px;
+  font-weight: 800;
+  text-align: center;
+  color: var(--muted);
+}
+
+.task.done .task-mark {
+  color: var(--ok);
+}
+
+.task strong {
+  display: block;
+  font-size: 16px;
+}
+
+.task small {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.task-go {
+  font-weight: 700;
+  color: var(--accent);
+}
+
+.today-msg {
+  margin: 12px 0 0;
+  text-align: center;
+  font-weight: 700;
+  color: var(--ok);
+}
+
+.today-msg:empty {
+  display: none;
+}
+
+.today-streak {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.today-streak .label {
+  white-space: nowrap;
+}
+
+.today-streak .hint {
+  margin: 0;
+}
+
+.today-voice {
+  margin: 0 0 10px;
+  font-weight: 700;
+}
+
+.next-bar {
+  padding: 12px;
+  border-radius: 12px;
+  font-size: 15px;
+  font-weight: 700;
+  color: #0f172a;
+  background: var(--ok);
+}
+
+.next-bar[hidden] {
+  display: none;
+}
+
+.ghost.share {
+  width: 100%;
+  margin-top: 8px;
+  padding: 12px;
 }

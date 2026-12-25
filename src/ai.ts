@@ -1,6 +1,7 @@
 // AIコーチ（Claude）の講評を、自分たちのサーバー経由で受け取って表示する
 // APIキーはサーバー側だけにあり、アプリには入っていない
 
+import { aiQuota, countAiUse } from "./aiusage";
 import { dayKey, loadHistory, type RangeRecord, type ScaleRecord } from "./history";
 import type { NoteResult } from "./score";
 import { $ } from "./util";
@@ -109,10 +110,19 @@ export class AiCoach {
     this.box.hidden = !API_URL; // サーバーを用意するまではボタンを出さない
     this.out.hidden = true;
     this.out.replaceChildren();
-    this.note.textContent = "";
     this.btn.hidden = false;
-    this.btn.disabled = false;
     this.btn.textContent = "🤖 AIコーチに講評してもらう";
+    this.showQuota();
+  }
+
+  /** 残り回数を表示し、使い切っていたらボタンを押せなくする */
+  private showQuota() {
+    const q = aiQuota();
+    this.btn.disabled = q.left === 0;
+    this.note.textContent =
+      q.left > 0
+        ? `${q.unit}はあと${q.left}回使えます`
+        : `${q.unit}の${q.limit}回を使い切りました。${q.unit === "今日" ? "明日" : "来月"}また使えます。`;
   }
 
   private async request() {
@@ -148,10 +158,13 @@ export class AiCoach {
         recentScores,
         range,
       });
+      countAiUse();
+      if (this.current !== r) return this.showQuota(); // 待っている間に次の結果が出ていたら、前の講評は出さない
       renderAdvice(this.out, advice);
-      this.note.textContent = "※ AIによる講評です。参考としてお使いください。";
+      this.note.textContent = `※ AIによる講評です。参考としてお使いください。（${aiQuota().unit}の残り${aiQuota().left}回）`;
       this.btn.hidden = true;
     } catch (e) {
+      if (this.current !== r) return;
       this.note.textContent = (e as Error).message;
       this.btn.disabled = false;
       this.btn.textContent = "🤖 もう一度ためす";

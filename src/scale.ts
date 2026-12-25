@@ -11,6 +11,7 @@ import { PATTERNS, WEAK_ID, WEAK_NAME, type Pattern } from "./patterns";
 import { addRecord, loadHistory, type ScaleRecord } from "./history";
 import { can, lockedMessage } from "./plans";
 import { Recorder } from "./recorder";
+import { shareCard } from "./share";
 import { $, keepScreenOn, median, micErrorMessage } from "./util";
 
 /** ずれやすい音を、下から・上から近づいて狙う並びにする */
@@ -86,6 +87,17 @@ export class ScaleMode {
     });
     $("down").addEventListener("click", () => this.shiftAndStart(-1));
     $("up").addEventListener("click", () => this.shiftAndStart(1));
+    $("scale-share").addEventListener("click", () => {
+      const rs = this.results.filter((r): r is NoteResult => r !== null);
+      if (!rs.length) return;
+      void shareCard({
+        label: "音階練習",
+        main: String(totalScore(rs)),
+        unit: "点",
+        sub: [this.pattern.name.replace(/（.*）/, ""), `${labelJa(rs[0].target)} からスタート`],
+        chips: rs.map((r) => ({ text: labelJa(r.target), color: r.cents === null ? "#64748b" : accuracyColor(r.cents) })),
+      });
+    });
 
     this.prepare();
   }
@@ -107,6 +119,16 @@ export class ScaleMode {
   setRoot(root: number) {
     this.rootSel.value = String(Math.min(ROOT_MAX, Math.max(ROOT_MIN, root)));
     this.rootSel.dispatchEvent(new Event("change"));
+  }
+
+  /** 今日のメニューから開いたときに、パターンとスタートの音を合わせる */
+  setup(patternId: string, root: number | null) {
+    this.patternSel.value = patternId;
+    if (root !== null) this.rootSel.value = String(Math.min(ROOT_MAX, Math.max(ROOT_MIN, root)));
+    this.patternSel.dispatchEvent(new Event("change"));
+    this.resultEl.hidden = true;
+    this.stageEl.hidden = false;
+    this.toggleBtn.textContent = "スタート";
   }
 
   /** プランで使えないパターン・設定を選べないようにする */
@@ -299,6 +321,7 @@ export class ScaleMode {
     );
     this.toggleBtn.textContent = "もう一回";
     this.coach.reset({ patternId: this.pattern.id, root: this.notes[0], score: totalScore(results), results });
+    this.resultEl.scrollIntoView({ block: "start" }); // 小さい画面でも結果がすぐ見えるように
   }
 
   async start() {

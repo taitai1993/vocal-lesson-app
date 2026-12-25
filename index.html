@@ -21,6 +21,30 @@
         <span class="status" id="status">停止中</span>
       </header>
 
+      <!-- 今日のメニュー -->
+      <section class="view scroll" id="view-today" hidden>
+        <section class="card">
+          <div class="today-head">
+            <h2>今日の練習メニュー</h2>
+            <span class="today-count" id="today-count"></span>
+          </div>
+          <div class="timebar"><div id="today-fill"></div></div>
+          <div class="tasks" id="today-tasks"></div>
+          <p class="today-msg" id="today-msg"></p>
+        </section>
+
+        <section class="card today-streak">
+          <div><div class="label">連続練習</div><div class="stat-value"><span id="today-streak">0</span><small>日</small></div></div>
+          <p class="hint" id="today-streak-msg"></p>
+        </section>
+
+        <section class="card">
+          <h2>あなたの声</h2>
+          <p class="today-voice" id="today-voice"></p>
+          <button class="ghost" id="today-range" type="button">音域チェックを開く</button>
+        </section>
+      </section>
+
       <!-- ピッチメーター -->
       <section class="view" id="view-meter" hidden>
         <section class="now" aria-live="polite">
@@ -96,6 +120,7 @@
             <button class="ghost" id="down" type="button">↓ 半音下げて挑戦</button>
             <button class="ghost" id="up" type="button">半音上げて挑戦 ↑</button>
           </div>
+          <button class="ghost share" id="scale-share" type="button">📤 結果を画像でシェア</button>
           <div class="rec" id="rec-box" hidden>
             <div class="label">🎧 今回の歌声を聴き返す</div>
             <audio id="rec-audio" controls playsinline></audio>
@@ -145,6 +170,7 @@
           <div class="score"><span id="lt-score">0</span><small>点</small></div>
           <p class="comment" id="lt-comment"></p>
           <ol class="result-list wide" id="lt-breakdown"></ol>
+          <button class="ghost share" id="lt-share" type="button">📤 結果を画像でシェア</button>
         </section>
 
         <p class="error" id="lt-error" hidden></p>
@@ -184,6 +210,7 @@
           <p class="hint">声の種類は、音域の真ん中から出したおおよその目安です。練習を続けると音域は広がっていきます。</p>
           <button class="ghost" id="rc-apply" type="button">おすすめを練習に設定する</button>
           <p class="hint center" id="rc-applied"></p>
+          <button class="ghost share" id="rc-share" type="button">📤 結果を画像でシェア</button>
         </section>
 
         <p class="error" id="rc-error" hidden></p>
@@ -243,11 +270,13 @@
 
         <button class="ghost danger" id="clear-history" type="button">記録をすべて消す</button>
       </section>
+      <button class="next-bar" id="next-bar" type="button" hidden></button>
+
       <nav class="tabbar" role="tablist" aria-label="画面の切り替え">
+        <button class="tab" role="tab" data-view="today" type="button"><span class="tab-icon">☀️</span>今日</button>
         <button class="tab" role="tab" data-view="meter" type="button"><span class="tab-icon">🎵</span>メーター</button>
         <button class="tab" role="tab" data-view="scale" type="button"><span class="tab-icon">🎹</span>音階</button>
         <button class="tab" role="tab" data-view="longtone" type="button"><span class="tab-icon">〰️</span>ロングトーン</button>
-        <button class="tab" role="tab" data-view="range" type="button"><span class="tab-icon">📏</span>音域</button>
         <button class="tab" role="tab" data-view="records" type="button"><span class="tab-icon">📊</span>記録</button>
       </nav>
     </main>

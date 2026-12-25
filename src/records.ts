@@ -1,6 +1,6 @@
 // 「記録」画面：練習の続き具合、点数の推移、音域の推移、苦手な音、履歴を表示する
 
-import { weakNotes } from "./analysis";
+import { streakDays, weakNotes } from "./analysis";
 import { exportBackup, importBackup } from "./backup";
 import { WeeklyReport } from "./weekly";
 import { can, lockedMessage } from "./plans";
@@ -182,18 +182,6 @@ function drawRangeChart(host: HTMLElement, recs: RangeRecord[]) {
       tip.hide();
     });
   });
-}
-
-/** 練習した日が今日（または昨日）まで何日続いているか */
-function streakDays(days: Set<string>): number {
-  const d = new Date();
-  if (!days.has(dayKey(d.toISOString()))) d.setDate(d.getDate() - 1);
-  let n = 0;
-  while (days.has(dayKey(d.toISOString()))) {
-    n++;
-    d.setDate(d.getDate() - 1);
-  }
-  return n;
 }
 
 export class RecordsView {

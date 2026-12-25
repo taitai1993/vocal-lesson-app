@@ -42,10 +42,17 @@ export function loadHistory(): PracticeRecord[] {
   }
 }
 
+let recordListener: () => void = () => {};
+/** 練習の記録が増えたときに呼ばれる処理を登録する */
+export function onRecordAdded(fn: () => void) {
+  recordListener = fn;
+}
+
 export function addRecord(rec: PracticeRecord) {
   const all = loadHistory();
   all.push(rec);
   localStorage.setItem(KEY, JSON.stringify(all.slice(-MAX_RECORDS)));
+  recordListener();
 }
 
 /** 記録をまとめて置き換える（バックアップの読み込み用） */

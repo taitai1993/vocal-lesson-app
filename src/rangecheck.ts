@@ -5,11 +5,19 @@ import { addRecord } from "./history";
 import { freqToMidi, labelJa } from "./notes";
 import { can, lockedMessage } from "./plans";
 import { loadProfile, makeProfile, saveProfile, type VoiceProfile } from "./profile";
+import { shareCard } from "./share";
 import { $, keepScreenOn, median, micErrorMessage } from "./util";
 
 const STEP_SEC = 8; // 低い声・高い声それぞれを測る時間
 const PAUSE_SEC = 2; // 低い声と高い声の間の休み
 const HOLD_SEC = 0.4; // この時間以上同じ音が続いたら「出せた」とみなす
+
+/** 半音の数を「2オクターブと7半音」のように表す */
+function spanText(span: number): string {
+  const oct = Math.floor(span / 12);
+  if (!oct) return `${span}半音`;
+  return span % 12 ? `${oct}オクターブと${span % 12}半音` : `${oct}オクターブ`;
+}
 
 type Step = "low" | "pause" | "high";
 
@@ -49,13 +57,23 @@ export class RangeCheckMode {
       this.onApply(p);
       $("rc-applied").textContent = "✅ 音階練習とロングトーンに設定しました";
     });
+    $("rc-share").addEventListener("click", () => {
+      const p = loadProfile();
+      if (!p) return;
+      void shareCard({
+        label: "わたしの音域",
+        main: `${labelJa(p.low)} 〜 ${labelJa(p.high)}`,
+        sub: [spanText(p.high - p.low), p.type],
+        keys: { low: p.low, high: p.high },
+      });
+    });
     this.refresh();
   }
 
   /** 画面を開いたときの表示（前回の結果があれば出す） */
-  refresh() {
+  refresh(showPrevious = true) {
     const p = loadProfile();
-    if (p && !this.running) this.showResult(p, false);
+    if (p && !this.running && showPrevious) this.showResult(p, false);
     const locked = !!p && !can("rangeCheckRepeat");
     this.toggleBtn.disabled = locked;
     this.errorEl.hidden = !locked;
@@ -131,7 +149,7 @@ export class RangeCheckMode {
     saveProfile(p);
     addRecord({ type: "range", at: p.at, low, high });
     this.showResult(p, true);
-    this.refresh();
+    this.refresh(false);
   }
 
   private showResult(p: VoiceProfile, fresh: boolean) {
@@ -140,7 +158,7 @@ export class RangeCheckMode {
     $("rc-title").textContent = fresh ? "今回の結果" : `前回の結果（${new Date(p.at).getMonth() + 1}/${new Date(p.at).getDate()}）`;
     $("rc-range").textContent = `${labelJa(p.low)} 〜 ${labelJa(p.high)}`;
     const span = p.high - p.low;
-    $("rc-span").textContent = `${Math.floor(span / 12) ? `${Math.floor(span / 12)}オクターブと` : ""}${span % 12}半音（${span}半音）`;
+    $("rc-span").textContent = `${spanText(span)}（${span}半音）`;
     $("rc-type").textContent = p.type;
     $("rc-reco").replaceChildren(`音階練習のスタート：${labelJa(p.scaleRoot)}`, document.createElement("br"), `ロングトーン：${labelJa(p.longToneNote)}`);
     $("rc-applied").textContent = "";

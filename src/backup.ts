@@ -3,6 +3,7 @@
 
 import { loadHistory, saveHistory, type PracticeRecord } from "./history";
 import { loadProfile, saveProfile, type VoiceProfile } from "./profile";
+import { shareOrDownload } from "./share";
 
 const APP_ID = "vocal-lesson-app";
 
@@ -24,28 +25,8 @@ export async function exportBackup(): Promise<"shared" | "downloaded" | "cancell
   };
   const d = new Date();
   const name = `voitore-backup-${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, "0")}${String(d.getDate()).padStart(2, "0")}.json`;
-  const blob = new Blob([JSON.stringify(data)], { type: "application/json" });
-
-  // スマホでは「共有」メニューから「ファイルに保存」などを選べるようにする
-  const file = new File([blob], name, { type: "application/json" });
-  if (navigator.canShare?.({ files: [file] })) {
-    try {
-      await navigator.share({ files: [file], title: "ボイトレの記録" });
-      return "shared";
-    } catch (e) {
-      if ((e as Error).name === "AbortError") return "cancelled";
-      // 共有できなかったときはダウンロードに切り替える
-    }
-  }
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = name;
-  document.body.append(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 10_000);
-  return "downloaded";
+  // スマホでは「共有」メニューから「ファイルに保存」などを選べる
+  return shareOrDownload(new File([JSON.stringify(data)], name, { type: "application/json" }), "ボイトレの記録");
 }
 
 // ───────── 読み込み：形が正しい記録だけを取り込む ─────────

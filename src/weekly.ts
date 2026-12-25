@@ -1,8 +1,9 @@
 // 「週間AIレポート」：この7日間の練習のまとめを Claude に渡して、1週間の講評と来週のメニューをもらう
 
 import { aiEnabled, postCoach, renderAdvice, type Advice } from "./ai";
+import { nextWeeklyDate } from "./aiusage";
 import { weeklySummary } from "./analysis";
-import { dayKey, loadHistory } from "./history";
+import { loadHistory } from "./history";
 import { can, lockedMessage } from "./plans";
 import { $ } from "./util";
 
@@ -57,7 +58,12 @@ export class WeeklyReport {
     } else {
       this.btn.disabled = false;
     }
-    this.btn.textContent = saved && dayKey(saved.at) === dayKey(new Date().toISOString()) ? "🤖 作り直す" : "🤖 週間レポートを作る";
+    this.btn.textContent = "🤖 週間レポートを作る";
+    const next = nextWeeklyDate(saved?.at ?? null);
+    if (next && can("weeklyReport")) {
+      this.btn.disabled = true;
+      this.btn.textContent = `次のレポートは ${next.getMonth() + 1}/${next.getDate()} から作れます`;
+    }
   }
 
   private async request() {

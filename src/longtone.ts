@@ -7,6 +7,7 @@ import { freqToMidi, labelJa } from "./notes";
 import { can, lockedMessage } from "./plans";
 import { loadProfile } from "./profile";
 import { longToneAdvice, scoreLongTone, type LongToneResult } from "./score";
+import { shareCard } from "./share";
 import { playNote } from "./synth";
 import { $, keepScreenOn, median, micErrorMessage } from "./util";
 
@@ -42,6 +43,7 @@ export class LongToneMode {
   private seconds = 10;
   private samples: { t: number; cents: number | null }[] = [];
   private recent: number[] = [];
+  private last: LongToneResult | null = null;
 
   constructor(private listener: PitchListener) {
     for (let m = NOTE_MIN; m <= NOTE_MAX; m++) this.noteSel.add(new Option(labelJa(m), String(m)));
@@ -54,6 +56,16 @@ export class LongToneMode {
     this.toggleBtn.addEventListener("click", () => {
       if (this.running) void this.stop();
       else void this.start();
+    });
+    $("lt-share").addEventListener("click", () => {
+      const r = this.last;
+      if (!r) return;
+      void shareCard({
+        label: "ロングトーン",
+        main: String(r.score),
+        unit: "点",
+        sub: [`${labelJa(this.target)} を ${this.seconds}秒`, `正確さ${r.accuracy} ・ 安定度${r.stability} ・ 持続${r.sustain}`],
+      });
     });
     new ResizeObserver(() => this.draw(0)).observe(this.canvas);
   }
@@ -202,6 +214,7 @@ export class LongToneMode {
   }
 
   private showResult(r: LongToneResult) {
+    this.last = r;
     this.resultEl.hidden = false;
     $("lt-score").textContent = String(r.score);
     $("lt-comment").textContent = longToneAdvice(r);
@@ -235,6 +248,7 @@ export class LongToneMode {
       }),
     );
     this.toggleBtn.textContent = "もう一回";
+    this.resultEl.scrollIntoView({ block: "start" });
   }
 
   async start() {

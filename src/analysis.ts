@@ -116,3 +116,15 @@ export function weeklySummary(all: PracticeRecord[], now = new Date()): WeeklySu
     prevWeek: prev.length ? { sessions: prev.length, scaleAvg: avg(prevScale) } : null,
   };
 }
+
+/** 練習した日が今日（または昨日）まで何日続いているか */
+export function streakDays(days: Set<string>, now = new Date()): number {
+  const d = new Date(now);
+  if (!days.has(dayKey(d.toISOString()))) d.setDate(d.getDate() - 1);
+  let n = 0;
+  while (days.has(dayKey(d.toISOString()))) {
+    n++;
+    d.setDate(d.getDate() - 1);
+  }
+  return n;
+}
