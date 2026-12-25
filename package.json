@@ -4,8 +4,9 @@
   "description": "ボーカルレッスンアプリ",
   "scripts": {
     "dev": "vite --host",
-    "build": "tsc && vite build",
-    "preview": "vite preview --host"
+    "build": "tsc && vitest run && vite build",
+    "preview": "vite preview --host",
+    "test": "vitest run"
   },
   "repository": {
     "type": "git",
@@ -17,7 +18,8 @@
   "homepage": "https://github.com/taitai1993/vocal-lesson-app#readme",
   "devDependencies": {
     "typescript": "^7.1.2",
-    "vite": "^8.4.4"
+    "vite": "^8.4.4",
+    "vitest": "^5.1.2"
   },
   "dependencies": {
     "pitchy": "^4.1.0"

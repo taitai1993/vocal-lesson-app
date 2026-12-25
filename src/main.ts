@@ -59,3 +59,12 @@ void show(last && last in VIEWS ? (last as View) : "meter");
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) void stopAll();
 });
+
+// オフラインでも開けるようにする（公開版だけ。開発中は古い画面が残らないよう使わない）
+if (import.meta.env.PROD && "serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`).catch(() => {
+      /* 使えない環境では何もしない */
+    });
+  });
+}

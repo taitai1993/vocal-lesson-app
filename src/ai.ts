@@ -8,7 +8,12 @@ import { $ } from "./util";
 // サーバーのURL（ビルド時に .env.production の VITE_COACH_API_URL から入る）
 const API_URL = (import.meta.env.VITE_COACH_API_URL as string | undefined)?.replace(/\/$/, "") ?? "";
 
-interface Advice {
+/** AIのサーバーが用意されているか（未設定ならAIのボタンは出さない） */
+export function aiEnabled(): boolean {
+  return !!API_URL;
+}
+
+export interface Advice {
   summary: string;
   good_points: string[];
   improvements: string[];
@@ -47,6 +52,44 @@ function list(items: string[]): HTMLElement {
     ul.append(li);
   }
   return ul;
+}
+
+/** 自分たちのサーバーを呼んで、AIの講評を受け取る */
+export async function postCoach(path: "/api/advice" | "/api/weekly", body: unknown): Promise<Advice> {
+  let res: Response;
+  try {
+    res = await fetch(`${API_URL}${path}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+  } catch {
+    throw new Error("サーバーにつながりませんでした。電波の良い所でもう一度お試しください。");
+  }
+  const data = (await res.json().catch(() => ({}))) as { advice?: Advice; error?: string };
+  if (!res.ok || !data.advice) throw new Error(data.error ?? `エラーが起きました（${res.status}）`);
+  return data.advice;
+}
+
+/** 講評を画面に描く（文字は textContent で入れるので、HTMLとして解釈されない） */
+export function renderAdvice(out: HTMLElement, a: Advice, labels = { good: "👍 できていること", improve: "🎯 直すとよいところ", menu: "📝 今日の練習メニュー" }) {
+  const blocks: HTMLElement[] = [para(a.summary, "ai-summary")];
+  if (a.good_points.length) blocks.push(section(labels.good, [list(a.good_points)]));
+  if (a.improvements.length) blocks.push(section(labels.improve, [list(a.improvements)]));
+  if (a.practice_menu.length) {
+    const ol = document.createElement("ol");
+    for (const p of a.practice_menu) {
+      const li = document.createElement("li");
+      const t = document.createElement("strong");
+      t.textContent = p.title;
+      li.append(t, para(p.how));
+      ol.append(li);
+    }
+    blocks.push(section(labels.menu, [ol]));
+  }
+  blocks.push(para(a.encouragement, "ai-cheer"));
+  out.replaceChildren(...blocks);
+  out.hidden = false;
 }
 
 export class AiCoach {
@@ -93,52 +136,25 @@ export class AiCoach {
     this.btn.textContent = "AIコーチが考えています…（10〜30秒ほど）";
     this.note.textContent = "";
     try {
-      const res = await fetch(`${API_URL}/api/advice`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          patternId: r.patternId,
-          root: r.root,
-          score: r.score,
-          notes: r.results.map((n) => ({
-            target: n.target,
-            cents: n.cents === null ? null : Math.round(n.cents),
-            score: n.score,
-          })),
-          recentScores,
-          range,
-        }),
+      const advice = await postCoach("/api/advice", {
+        patternId: r.patternId,
+        root: r.root,
+        score: r.score,
+        notes: r.results.map((n) => ({
+          target: n.target,
+          cents: n.cents === null ? null : Math.round(n.cents),
+          score: n.score,
+        })),
+        recentScores,
+        range,
       });
-      const data = (await res.json().catch(() => ({}))) as { advice?: Advice; error?: string };
-      if (!res.ok || !data.advice) throw new Error(data.error ?? `エラーが起きました（${res.status}）`);
-      this.show(data.advice);
+      renderAdvice(this.out, advice);
+      this.note.textContent = "※ AIによる講評です。参考としてお使いください。";
       this.btn.hidden = true;
     } catch (e) {
-      const msg = e instanceof TypeError ? "サーバーにつながりませんでした。電波の良い所でもう一度お試しください。" : (e as Error).message;
-      this.note.textContent = msg;
+      this.note.textContent = (e as Error).message;
       this.btn.disabled = false;
       this.btn.textContent = "🤖 もう一度ためす";
     }
-  }
-
-  private show(a: Advice) {
-    const blocks: HTMLElement[] = [para(a.summary, "ai-summary")];
-    if (a.good_points.length) blocks.push(section("👍 できていること", [list(a.good_points)]));
-    if (a.improvements.length) blocks.push(section("🎯 直すとよいところ", [list(a.improvements)]));
-    if (a.practice_menu.length) {
-      const ol = document.createElement("ol");
-      for (const p of a.practice_menu) {
-        const li = document.createElement("li");
-        const t = document.createElement("strong");
-        t.textContent = p.title;
-        li.append(t, para(p.how));
-        ol.append(li);
-      }
-      blocks.push(section("📝 今日の練習メニュー", [ol]));
-    }
-    blocks.push(para(a.encouragement, "ai-cheer"));
-    this.out.replaceChildren(...blocks);
-    this.out.hidden = false;
-    this.note.textContent = "※ AIによる講評です。参考としてお使いください。";
   }
 }

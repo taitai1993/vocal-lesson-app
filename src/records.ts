@@ -1,6 +1,8 @@
 // 「記録」画面：練習の続き具合、点数の推移、音域の推移、苦手な音、履歴を表示する
 
 import { weakNotes } from "./analysis";
+import { exportBackup, importBackup } from "./backup";
+import { WeeklyReport } from "./weekly";
 import { can, lockedMessage } from "./plans";
 import { clearHistory, dayKey, loadHistory, type RangeRecord, type ScaleRecord } from "./history";
 import { isNatural, labelJa } from "./notes";
@@ -195,7 +197,28 @@ function streakDays(days: Set<string>): number {
 }
 
 export class RecordsView {
+  private weekly = new WeeklyReport();
+
   constructor() {
+    const msg = $("backup-msg");
+    const fileInput = $<HTMLInputElement>("backup-file");
+    $("backup-export").addEventListener("click", async () => {
+      const r = await exportBackup();
+      msg.textContent = r === "cancelled" ? "" : "✅ 書き出しました。ファイルを大切に保管してください。";
+    });
+    $("backup-import").addEventListener("click", () => fileInput.click());
+    fileInput.addEventListener("change", async () => {
+      const file = fileInput.files?.[0];
+      fileInput.value = "";
+      if (!file) return;
+      try {
+        const n = await importBackup(file);
+        msg.textContent = n ? `✅ ${n}件の記録を読み込みました。` : "新しく足す記録はありませんでした（すでに入っています）。";
+        this.render();
+      } catch (e) {
+        msg.textContent = (e as Error).message;
+      }
+    });
     $("clear-history").addEventListener("click", () => {
       if (confirm("練習記録をすべて消します。元に戻せません。よろしいですか？")) {
         clearHistory();
@@ -212,6 +235,7 @@ export class RecordsView {
   }
 
   render() {
+    this.weekly.render();
     // 無料プランは直近7日分だけ表示する（ベータ版では全期間）
     const cutoff = can("historyUnlimited") ? 0 : Date.now() - 7 * 24 * 3600 * 1000;
     const all = loadHistory().filter((r) => new Date(r.at).getTime() >= cutoff);

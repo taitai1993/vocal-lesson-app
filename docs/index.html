@@ -12,7 +12,7 @@
     <link rel="icon" href="./icon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="./icon-180.png" />
     <title>ボイトレ</title>
-    <script type="module" crossorigin src="/vocal-lesson-app/assets/index-DE6QwjnH.js"></script>
+    <script type="module" crossorigin src="/vocal-lesson-app/assets/index-H2t8GplG.js"></script>
     <link rel="stylesheet" crossorigin href="/vocal-lesson-app/assets/index-BgA25vAg.css">
   </head>
   <body>
@@ -203,6 +203,13 @@
           <div class="card stat"><div class="label">ベスト</div><div class="stat-value"><span id="stat-best">–</span><small>点</small></div></div>
         </section>
 
+        <section class="card weekly" id="weekly" hidden>
+          <h2>週間AIレポート</h2>
+          <div class="ai-out" id="weekly-out" hidden></div>
+          <p class="ai-note" id="weekly-note"></p>
+          <button class="ai-btn" id="weekly-btn" type="button">🤖 週間レポートを作る</button>
+        </section>
+
         <section class="card">
           <h2>音階練習の点数</h2>
           <div class="chart" id="chart-score"></div>
@@ -225,7 +232,17 @@
           <div id="history-list"></div>
         </section>
 
-        <p class="hint center">記録はこのスマホのブラウザの中だけに保存されます。</p>
+        <section class="card">
+          <h2>バックアップ</h2>
+          <p class="hint">記録はこのスマホのブラウザの中だけに保存されています。機種変更の前や、ブラウザのデータを消す前に書き出しておくと、あとで読み込んで元に戻せます。</p>
+          <div class="row">
+            <button class="ghost" id="backup-export" type="button">記録を書き出す</button>
+            <button class="ghost" id="backup-import" type="button">記録を読み込む</button>
+          </div>
+          <input type="file" id="backup-file" accept="application/json,.json" hidden />
+          <p class="hint center" id="backup-msg"></p>
+        </section>
+
         <button class="ghost danger" id="clear-history" type="button">記録をすべて消す</button>
       </section>
       <nav class="tabbar" role="tablist" aria-label="画面の切り替え">

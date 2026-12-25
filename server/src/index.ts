@@ -1,10 +1,11 @@
 // AI講評 API のサーバー本体
 //   POST /api/advice  … 練習結果を受け取り、Claude の講評を返す
+//   POST /api/weekly  … 1週間の練習のまとめを受け取り、週間レポートを返す
 //   GET  /healthz     … 動作確認用
 
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
-import { CoachError, getAdvice } from "./coach.js";
-import { AdviceRequest } from "./input.js";
+import { CoachError, getAdvice, getWeeklyReport } from "./coach.js";
+import { AdviceRequest, WeeklyRequest } from "./input.js";
 
 const PORT = Number(process.env.PORT ?? 8080);
 const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS ?? "https://taitai1993.github.io,http://localhost:5173,http://localhost:4173")
@@ -71,7 +72,7 @@ const server = createServer(async (req, res) => {
   try {
     if (req.method === "GET" && url.pathname === "/healthz") return send(res, 200, { ok: true });
 
-    if (url.pathname !== "/api/advice") return send(res, 404, { error: "見つかりません。" });
+    if (url.pathname !== "/api/advice" && url.pathname !== "/api/weekly") return send(res, 404, { error: "見つかりません。" });
 
     const corsOk = setCors(req, res);
     if (req.method === "OPTIONS") {
@@ -89,14 +90,17 @@ const server = createServer(async (req, res) => {
     } catch {
       return send(res, 400, { error: "送信データの形式が正しくありません。" });
     }
-    const parsed = AdviceRequest.safeParse(json);
+    const isWeekly = url.pathname === "/api/weekly";
+    const parsed = (isWeekly ? WeeklyRequest : AdviceRequest).safeParse(json);
     if (!parsed.success) return send(res, 400, { error: "送信データの内容が正しくありません。" });
 
     const ip = String(req.headers["x-forwarded-for"] ?? req.socket.remoteAddress ?? "unknown").split(",")[0].trim();
     const limited = allow(ip);
     if (limited) return send(res, 429, { error: limited });
 
-    const advice = await getAdvice(parsed.data);
+    const advice = isWeekly
+      ? await getWeeklyReport(parsed.data as WeeklyRequest)
+      : await getAdvice(parsed.data as AdviceRequest);
     return send(res, 200, { advice });
   } catch (e) {
     if (e instanceof CoachError) return send(res, e.status, { error: e.message });

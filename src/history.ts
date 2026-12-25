@@ -48,6 +48,12 @@ export function addRecord(rec: PracticeRecord) {
   localStorage.setItem(KEY, JSON.stringify(all.slice(-MAX_RECORDS)));
 }
 
+/** 記録をまとめて置き換える（バックアップの読み込み用） */
+export function saveHistory(all: PracticeRecord[]) {
+  const sorted = [...all].sort((a, b) => a.at.localeCompare(b.at));
+  localStorage.setItem(KEY, JSON.stringify(sorted.slice(-MAX_RECORDS)));
+}
+
 export function clearHistory() {
   localStorage.removeItem(KEY);
 }

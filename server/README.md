@@ -88,3 +88,18 @@ ANTHROPIC_API_KEY=sk-ant-... npm run dev   # http://localhost:8080
 }
 ```
 → `{ "advice": { "summary", "good_points", "improvements", "practice_menu": [{ "title", "how" }], "encouragement" } }`
+
+`POST /api/weekly`（週間レポート）
+```json
+{
+  "days": [
+    { "weekday": 6, "scaleCount": 1, "scaleAvg": 74, "scaleBest": 74, "longToneCount": 1, "longToneAvg": 80, "low": null, "high": null }
+    // … 古い日から順に、ちょうど7日分（最後が今日）
+  ],
+  "patterns": [{ "patternId": "five", "count": 5 }],
+  "longTone": { "accuracy": 88, "stability": 75, "sustain": 92, "drift": -14 },
+  "weakNotes": [{ "midi": 52, "avgCents": 28 }],
+  "prevWeek": { "sessions": 4, "scaleAvg": 66 }
+}
+```
+→ 返り値は `/api/advice` と同じ形です。回数の上限（1時間・1日）は2つのAPIで共通です。

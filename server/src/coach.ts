@@ -3,7 +3,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
-import { describe, type AdviceRequest } from "./input.js";
+import { describe, describeWeekly, type AdviceRequest, type WeeklyRequest } from "./input.js";
 
 const MODEL = process.env.COACH_MODEL ?? "claude-opus-5-5";
 const EFFORT = (process.env.COACH_EFFORT ?? "medium") as "low" | "medium" | "high";
@@ -20,6 +20,29 @@ const Advice = z.object({
 });
 export type Advice = z.infer<typeof Advice>;
 
+const DATA_GUIDE = `結果データの読み方：
+- 音名は「ド4」のように書きます。ド4はピアノの真ん中のドです。
+- セントは音程のずれで、100セントが半音です。＋は高すぎ、−は低すぎ。±10セント以内ならほぼ正確です。
+- 1オクターブ上や下で歌った場合も、同じ音として採点しています。
+- 「声を検出できず」は、その音で声が小さかったか出ていなかったことを表します。
+- ロングトーンは、1つの音を数秒まっすぐ伸ばす練習です。安定度は音の揺れの少なさ、前半から後半への変化がマイナスなら後半で音が下がっています。`;
+
+const STYLE_GUIDE = `- 読み手は歌の初心者です。専門用語は避けるか、使うならひとことで説明してください。
+- それぞれの文は短く、です・ます調で。病気や喉の不調の診断はしないでください。`;
+
+const SYSTEM_WEEKLY = `あなたは、歌の初心者に寄り添うボーカルトレーナーです。
+ボイトレアプリで記録された1週間分の練習のまとめを受け取り、本人に向けた「週間レポート」を日本語で書きます。
+
+${DATA_GUIDE}
+
+レポートの書き方：
+${STYLE_GUIDE}
+- 練習した日数・回数の多さや続け方も、点数と同じくらい大事にしてほめてください。練習が少ない週も責めず、続けやすい工夫を伝えてください。
+- 点数の推移、音域、ずれやすい音、ロングトーンの傾向から、この1週間で何が伸びて、何が課題かを具体的に伝えてください。先週のデータがあれば比べてください。
+- summary は1週間のまとめを2〜3文。good_points は伸びたこと・できていることを1〜3個。improvements は来週の課題を1〜3個（優先度の高い順）。
+- practice_menu は来週の練習メニューを2〜3個。title は短い名前、how はやり方と頻度（例：毎日5分）を1〜2文で。このアプリの機能（ピッチメーター、音階練習とそのパターン・苦手な音の集中練習、ロングトーン、音域チェック）を使ってください。
+- encouragement は来週に向けた前向きなひとことを1文。`;
+
 const SYSTEM = `あなたは、歌の初心者に寄り添うボーカルトレーナーです。
 ボイトレアプリの「音階練習」の結果を受け取り、本人に向けた講評を日本語で書きます。
 
@@ -33,7 +56,7 @@ const SYSTEM = `あなたは、歌の初心者に寄り添うボーカルトレ�
 - 読み手は歌の初心者です。専門用語は避けるか、使うならひとことで説明してください。
 - 数字をなぞるだけでなく、ずれ方の傾向（高め・低め、上りと下りの違い、特定の音、点数の推移）から、何が起きていそうかを具体的に伝えてください。
 - summary は全体のまとめを1〜2文。good_points はできていることを1〜3個。improvements は直すとよい点を1〜3個（優先度の高い順）。
-- practice_menu は、今日すぐできる練習を2〜3個。title は短い名前、how はやり方を1〜2文で。このアプリの機能（ピッチメーター、音階練習のパターン・スタートの音の変更）を使う練習を含めてください。
+- practice_menu は、今日すぐできる練習を2〜3個。title は短い名前、how はやり方を1〜2文で。このアプリの機能（ピッチメーター、音階練習のパターン・スタートの音の変更・苦手な音の集中練習、ロングトーン）を使う練習を含めてください。
 - encouragement は前向きなひとことを1文。
 - それぞれの文は短く、です・ます調で。病気や喉の不調の診断はしないでください。`;
 
@@ -46,7 +69,7 @@ export class CoachError extends Error {
   }
 }
 
-export async function getAdvice(req: AdviceRequest): Promise<Advice> {
+async function ask(kind: string, system: string, userText: string): Promise<Advice> {
   let response;
   try {
     response = await client.beta.messages.parse({
@@ -56,8 +79,8 @@ export async function getAdvice(req: AdviceRequest): Promise<Advice> {
       betas: ["server-side-fallback-2026-07-01"],
       fallbacks: "default",
       output_config: { effort: EFFORT, format: betaZodOutputFormat(Advice) },
-      system: SYSTEM,
-      messages: [{ role: "user", content: `今回の練習結果です。講評をお願いします。\n\n${describe(req)}` }],
+      system,
+      messages: [{ role: "user", content: userText }],
     });
   } catch (error) {
     if (error instanceof Anthropic.AuthenticationError) {
@@ -86,6 +109,7 @@ export async function getAdvice(req: AdviceRequest): Promise<Advice> {
     JSON.stringify({
       severity: "INFO",
       message: "advice generated",
+      kind,
       model: response.model,
       input_tokens: response.usage.input_tokens,
       output_tokens: response.usage.output_tokens,
@@ -101,4 +125,12 @@ export async function getAdvice(req: AdviceRequest): Promise<Advice> {
     practice_menu: advice.practice_menu.slice(0, 3).map((p) => ({ title: clip(p.title), how: clip(p.how) })),
     encouragement: clip(advice.encouragement),
   };
+}
+
+export function getAdvice(req: AdviceRequest): Promise<Advice> {
+  return ask("advice", SYSTEM, `今回の練習結果です。講評をお願いします。\n\n${describe(req)}`);
+}
+
+export function getWeeklyReport(req: WeeklyRequest): Promise<Advice> {
+  return ask("weekly", SYSTEM_WEEKLY, `この1週間の練習のまとめです。週間レポートをお願いします。\n\n${describeWeekly(req)}`);
 }

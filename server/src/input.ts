@@ -61,3 +61,78 @@ export function describe(req: AdviceRequest): string {
   }
   return lines.join("\n");
 }
+
+// ───────── 週間レポート ─────────
+
+const score = z.number().int().min(0).max(100);
+const cents = z.number().int().min(-600).max(600);
+
+export const WeeklyRequest = z
+  .object({
+    // 古い日から順に7日分（最後が今日）
+    days: z
+      .array(
+        z
+          .object({
+            weekday: z.number().int().min(0).max(6), // 0 = 日曜
+            scaleCount: z.number().int().min(0).max(200),
+            scaleAvg: score.nullable(),
+            scaleBest: score.nullable(),
+            longToneCount: z.number().int().min(0).max(200),
+            longToneAvg: score.nullable(),
+            low: midi.nullable(),
+            high: midi.nullable(),
+          })
+          .strict(),
+      )
+      .length(7),
+    patterns: z
+      .array(z.object({ patternId: z.enum(Object.keys(PATTERNS) as [keyof typeof PATTERNS, ...(keyof typeof PATTERNS)[]]), count: z.number().int().min(1).max(200) }).strict())
+      .max(5),
+    longTone: z
+      .object({ accuracy: score, stability: score, sustain: score, drift: cents.nullable() })
+      .strict()
+      .nullable(),
+    weakNotes: z.array(z.object({ midi, avgCents: cents }).strict()).max(5),
+    prevWeek: z.object({ sessions: z.number().int().min(0).max(1000), scaleAvg: score.nullable() }).strict().nullable(),
+  })
+  .strict();
+
+export type WeeklyRequest = z.infer<typeof WeeklyRequest>;
+
+const WEEKDAYS = ["日", "月", "火", "水", "木", "金", "土"];
+const signed = (c: number) => `${c > 0 ? "+" : c < 0 ? "−" : "±"}${Math.abs(c)}セント`;
+
+/** 1週間の練習のまとめを、Claude に渡す文章にする */
+export function describeWeekly(req: WeeklyRequest): string {
+  const lines = ["この1週間の練習（古い日から順、最後が今日）："];
+  req.days.forEach((d, i) => {
+    const label = `${i === 6 ? "今日" : i === 5 ? "昨日" : `${6 - i}日前`}（${WEEKDAYS[d.weekday]}）`;
+    const parts: string[] = [];
+    if (d.scaleCount) parts.push(`音階練習${d.scaleCount}回（平均${d.scaleAvg}点・最高${d.scaleBest}点）`);
+    if (d.longToneCount) parts.push(`ロングトーン${d.longToneCount}回（平均${d.longToneAvg}点）`);
+    if (d.low !== null && d.high !== null) parts.push(`音域${labelJa(d.low)}〜${labelJa(d.high)}`);
+    lines.push(`- ${label}：${parts.length ? parts.join("、") : "練習なし"}`);
+  });
+  if (req.patterns.length) {
+    lines.push("", `音階練習で使ったパターン：${req.patterns.map((p) => `${PATTERNS[p.patternId]} ${p.count}回`).join("、")}`);
+  }
+  if (req.longTone) {
+    const t = req.longTone;
+    lines.push(
+      "",
+      `ロングトーンの平均：音程の正確さ${t.accuracy}点、安定度${t.stability}点、声が続いた割合${t.sustain}%` +
+        (t.drift === null ? "" : `、前半から後半への音程の変化 平均${signed(t.drift)}`),
+    );
+  }
+  if (req.weakNotes.length) {
+    lines.push("", `ずれやすい音（最近の音階練習から）：${req.weakNotes.map((w) => `${labelJa(w.midi)}（平均${signed(w.avgCents)}）`).join("、")}`);
+  }
+  if (req.prevWeek) {
+    lines.push(
+      "",
+      `先週：練習${req.prevWeek.sessions}回` + (req.prevWeek.scaleAvg === null ? "" : `、音階練習の平均${req.prevWeek.scaleAvg}点`),
+    );
+  }
+  return lines.join("\n");
+}

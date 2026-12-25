@@ -26,6 +26,7 @@ export const FEATURE_PLAN = {
   weakNotes: "light", // ずれやすい音の分析
   weakDrill: "standard", // 苦手な音の集中練習
   recording: "standard", // 録音して聴き返す
+  weeklyReport: "standard", // 週間AIレポート
   teacherShare: "premium", // 先生と共有（これから作る）
 } as const satisfies Record<string, Plan>;
 
