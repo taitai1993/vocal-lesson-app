@@ -68,6 +68,11 @@ gcloud run deploy "${SERVICE}" \
 URL="$(gcloud run services describe "${SERVICE}" --region "${REGION}" --format='value(status.url)')"
 echo
 echo "✅ 完了しました。動作確認:"
-curl -s "${URL}/healthz" && echo
+if curl -fsS --retry 5 --retry-delay 3 --retry-all-errors "${URL}/health"; then
+  echo
+  echo "→ サーバーは動いています"
+else
+  echo "→ サーバーから返事がありませんでした。この画面を Claude に見せてください"
+fi
 echo
 echo "このURLを Claude に伝えてください → ${URL}"

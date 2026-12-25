@@ -3,7 +3,7 @@
 //   POST /api/weekly  … 1週間の練習のまとめを受け取り、週間レポートを返す
 //     どちらも、?ticket=1 を付けると、プランの回数がないときに追加チケットを使う
 //   GET  /api/quota   … 残り回数・追加チケット・お客様番号を返す
-//   GET  /healthz     … 動作確認用
+//   GET  /health     … 動作確認用
 
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { accountNumber } from "./account.js";
@@ -109,7 +109,7 @@ async function advise(number: string, kind: Kind, useTicket: boolean, res: Serve
 const server = createServer(async (req, res) => {
   const url = new URL(req.url ?? "/", "http://localhost");
   try {
-    if (req.method === "GET" && url.pathname === "/healthz") return send(res, 200, { ok: true });
+    if (req.method === "GET" && url.pathname === "/health") return send(res, 200, { ok: true });
 
     const method = { "/api/quota": "GET", "/api/advice": "POST", "/api/weekly": "POST" }[url.pathname];
     if (!method) return send(res, 404, { error: "見つかりません。" });
