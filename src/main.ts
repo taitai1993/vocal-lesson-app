@@ -1,5 +1,6 @@
 import "./style.css";
 import { PitchListener } from "./audio";
+import { BENEFITS, renderWhy } from "./benefits";
 import { setupInstall } from "./install";
 import { LongToneMode } from "./longtone";
 import { MeterMode } from "./meter";
@@ -10,6 +11,7 @@ import { RecordsView } from "./records";
 import { ScaleMode } from "./scale";
 import { type Task } from "./today";
 import { TodayView } from "./todayview";
+import { $ } from "./util";
 
 // マイクは1つを画面どうしで共有する
 const listener = new PitchListener();
@@ -87,6 +89,8 @@ async function show(name: View) {
 
 tabs.forEach((t) => t.addEventListener("click", () => void show(t.dataset.view as View)));
 setupInstall();
+renderWhy($("rc-why"), BENEFITS.range, "このチェックをすると");
+$("meter-why").textContent = `🎯 ${BENEFITS.meter.gain}がつきます`;
 void show("today"); // 開いたらまず、今日やることを見せる
 
 // 別のアプリに切り替えたらマイクを止める（電池とプライバシーのため）

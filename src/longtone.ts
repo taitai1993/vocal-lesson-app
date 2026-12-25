@@ -2,7 +2,9 @@
 
 import type { PitchListener } from "./audio";
 import { accuracyColor } from "./graph";
-import { addRecord } from "./history";
+import { growth } from "./analysis";
+import { BENEFITS, renderGained, renderWhy } from "./benefits";
+import { addRecord, loadHistory } from "./history";
 import { freqToMidi, labelJa } from "./notes";
 import { can, lockedMessage } from "./plans";
 import { loadProfile } from "./profile";
@@ -47,6 +49,7 @@ export class LongToneMode {
 
   constructor(private listener: PitchListener) {
     for (let m = NOTE_MIN; m <= NOTE_MAX; m++) this.noteSel.add(new Option(labelJa(m), String(m)));
+    renderWhy($("lt-why"), BENEFITS.longtone);
     for (const s of [5, 10, 15, 20]) this.secSel.add(new Option(`${s}秒`, String(s)));
     this.loadSettings();
     const save = () =>
@@ -218,6 +221,7 @@ export class LongToneMode {
     this.resultEl.hidden = false;
     $("lt-score").textContent = String(r.score);
     $("lt-comment").textContent = longToneAdvice(r);
+    renderGained($("lt-gained"), BENEFITS.longtone, growth(loadHistory().flatMap((x) => (x.type === "longtone" && x.score > 0 ? [x.score] : []))));
     const rows: [string, number, string][] = [
       ["音程の正確さ", r.accuracy, r.cents === null ? "–" : `${r.cents > 0 ? "+" : r.cents < 0 ? "−" : "±"}${Math.abs(r.cents)}セント`],
       ["安定度", r.stability, r.drift === null ? "" : `後半 ${r.drift > 0 ? "+" : r.drift < 0 ? "−" : "±"}${Math.abs(r.drift)}セント`],

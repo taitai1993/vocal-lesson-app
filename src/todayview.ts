@@ -1,6 +1,7 @@
 // 「今日」画面：今日の練習メニューと連続日数、声のプロフィールを表示する
 
 import { streakDays } from "./analysis";
+import { taskBenefit } from "./benefits";
 import { dayKey, loadHistory } from "./history";
 import { labelJa } from "./notes";
 import { can } from "./plans";
@@ -37,7 +38,10 @@ export class TodayView {
         name.textContent = t.title;
         const detail = document.createElement("small");
         detail.textContent = t.detail;
-        text.append(name, detail);
+        const gain = document.createElement("small");
+        gain.className = "task-gain";
+        gain.textContent = `🎯 ${taskBenefit(t).gain}`;
+        text.append(name, gain, detail);
         const go = document.createElement("span");
         go.className = "task-go";
         go.textContent = t.done ? "もう一度" : "はじめる";

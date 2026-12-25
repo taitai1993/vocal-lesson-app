@@ -128,3 +128,10 @@ export function streakDays(days: Set<string>, now = new Date()): number {
   }
   return n;
 }
+
+/** 同じ練習の、はじめの3回と最近の3回の平均点。6回たまるまでは比べられないので null */
+export function growth(scores: number[]): { first: number; recent: number } | null {
+  if (scores.length < 6) return null;
+  const avg3 = (xs: number[]) => Math.round(xs.reduce((a, b) => a + b, 0) / xs.length);
+  return { first: avg3(scores.slice(0, 3)), recent: avg3(scores.slice(-3)) };
+}

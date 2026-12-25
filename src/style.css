@@ -406,7 +406,7 @@ select {
 
 .graph-wrap {
   flex: 1;
-  min-height: 160px;
+  min-height: 90px;
   border-radius: 16px;
   background: var(--panel);
   overflow: hidden;
@@ -820,6 +820,7 @@ button {
 }
 
 .task small {
+  display: block;
   color: var(--muted);
   font-size: 13px;
   line-height: 1.5;
@@ -1019,4 +1020,106 @@ button {
 
 .two select {
   width: 100%;
+}
+
+/* この練習でうまくなること */
+.why {
+  padding: 10px 12px;
+  border-radius: 12px;
+  text-align: left;
+  background: rgba(52, 211, 153, 0.08);
+  border: 1px solid rgba(52, 211, 153, 0.3);
+}
+
+.why p {
+  margin: 0;
+}
+
+.why .why-label {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.why .why-gain {
+  margin: 2px 0;
+  font-size: 16px;
+  font-weight: 800;
+  color: var(--ok);
+}
+
+.why .why-text {
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.why .why-growth {
+  margin: 6px 0;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.why summary {
+  padding: 8px 0 4px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.result .why {
+  margin: 12px 0;
+}
+
+.meter-why {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.5;
+  text-align: center;
+  color: var(--muted);
+}
+
+.task .task-gain {
+  font-weight: 700;
+  color: var(--ok);
+}
+
+.ai-out .ai-benefit {
+  font-size: 14px;
+  color: var(--ok);
+}
+
+.result > .hint {
+  text-align: left;
+}
+
+/* 見出しと印は折り返さない */
+.view-title,
+.plan-chip,
+.status {
+  white-space: nowrap;
+}
+
+/* 小さいスマホでは、メーターの画面が縦に収まるように詰める */
+@media (max-height: 640px) {
+  #view-meter {
+    gap: 8px;
+  }
+
+  #view-meter .note {
+    font-size: 48px;
+  }
+
+  #view-meter .card {
+    padding: 6px 14px;
+  }
+}
+
+@media (max-width: 350px) {
+  .view-title {
+    font-size: 17px;
+  }
+
+  .plan-chip,
+  .status {
+    padding: 3px 7px;
+    font-size: 11px;
+  }
 }

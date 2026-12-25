@@ -15,7 +15,7 @@ const Advice = z.object({
   summary: z.string(),
   good_points: z.array(z.string()),
   improvements: z.array(z.string()),
-  practice_menu: z.array(z.object({ title: z.string(), how: z.string() })),
+  practice_menu: z.array(z.object({ title: z.string(), how: z.string(), benefit: z.string() })),
   encouragement: z.string(),
 });
 export type Advice = z.infer<typeof Advice>;
@@ -36,6 +36,7 @@ const APP_GUIDE = `このアプリでできること（練習メニューでは�
 - 練習中は、音階練習でもロングトーンでも、その画面にずれが表示されます。ピッチメーターと同時には使えません。`;
 
 const STYLE_GUIDE = `- 読み手は歌の初心者です。専門用語は避けるか、使うならひとことで説明してください。
+- 初心者は「この練習で何がうまくなるのか」が分からないと続けられません。practice_menu の benefit には、その練習で何がうまくなり、歌のどんな場面で役立つかを、短い1文で書いてください（例：サビの長い音が、最後まで下がらずに伸びるようになります）。how と同じことは書かないでください。
 - それぞれの文は短く、です・ます調で。病気や喉の不調の診断はしないでください。`;
 
 const SYSTEM_WEEKLY = `あなたは、歌の初心者に寄り添うボーカルトレーナーです。
@@ -61,12 +62,11 @@ ${DATA_GUIDE}
 ${APP_GUIDE}
 
 講評の書き方：
-- 読み手は歌の初心者です。専門用語は避けるか、使うならひとことで説明してください。
+${STYLE_GUIDE}
 - 数字をなぞるだけでなく、ずれ方の傾向（高め・低め、上りと下りの違い、特定の音、点数の推移）から、何が起きていそうかを具体的に伝えてください。
 - summary は全体のまとめを1〜2文。good_points はできていることを1〜3個。improvements は直すとよい点を1〜3個（優先度の高い順）。
 - practice_menu は、今日すぐできる練習を2〜3個。title は短い名前、how はやり方を1〜2文で。上の「このアプリでできること」を使う練習を含めてください。
-- encouragement は前向きなひとことを1文。
-- それぞれの文は短く、です・ます調で。病気や喉の不調の診断はしないでください。`;
+- encouragement は前向きなひとことを1文。`;
 
 export class CoachError extends Error {
   constructor(
@@ -130,7 +130,7 @@ async function ask(kind: string, system: string, userText: string): Promise<Advi
     summary: clip(advice.summary),
     good_points: advice.good_points.slice(0, 3).map(clip),
     improvements: advice.improvements.slice(0, 3).map(clip),
-    practice_menu: advice.practice_menu.slice(0, 3).map((p) => ({ title: clip(p.title), how: clip(p.how) })),
+    practice_menu: advice.practice_menu.slice(0, 3).map((p) => ({ title: clip(p.title), how: clip(p.how), benefit: clip(p.benefit) })),
     encouragement: clip(advice.encouragement),
   };
 }

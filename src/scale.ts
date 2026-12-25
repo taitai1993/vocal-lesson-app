@@ -6,7 +6,8 @@ import { freqToMidi, labelJa } from "./notes";
 import { adviceFor, scoreNote, totalScore, type NoteResult } from "./score";
 import { playNote } from "./synth";
 import { AiCoach } from "./ai";
-import { weakNotes } from "./analysis";
+import { growth, weakNotes } from "./analysis";
+import { renderGained, renderWhy, scaleBenefit } from "./benefits";
 import { isCustomId, loadCustom, PATTERNS, recordName, serverPatternId, shortName, WEAK_ID, WEAK_NAME, type Pattern } from "./patterns";
 import { PatternEditor } from "./patterneditor";
 import { addRecord, loadHistory, type ScaleRecord } from "./history";
@@ -205,6 +206,7 @@ export class ScaleMode {
 
   /** 選んだパターンとスタートの音から、練習する音の並びを作って表示する */
   private prepare() {
+    renderWhy($("scale-why"), scaleBenefit(serverPatternId(this.pattern.id)));
     const root = Number(this.rootSel.value);
     this.notes = this.isWeak ? weakDrillNotes() : this.pattern.steps.map((s) => root + s);
     this.rootSel.disabled = !can("keyChange") || this.isWeak || this.running;
@@ -347,6 +349,9 @@ export class ScaleMode {
     this.resultEl.hidden = false;
     this.scoreEl.textContent = String(totalScore(results));
     this.commentEl.textContent = adviceFor(results);
+    const name = recordName(this.pattern);
+    const scores = loadHistory().flatMap((r) => (r.type === "scale" && r.pattern === name && r.score > 0 ? [r.score] : []));
+    renderGained($("scale-gained"), scaleBenefit(serverPatternId(this.pattern.id)), growth(scores));
     this.listEl.replaceChildren(
       ...results.map((r) => {
         const li = document.createElement("li");

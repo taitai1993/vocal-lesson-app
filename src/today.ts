@@ -62,7 +62,7 @@ export function buildMenu(all: PracticeRecord[], profile: VoiceProfile | null, c
     tasks.push({
       kind: "longtone",
       title: `ロングトーン ${LONGTONE_TIMES}回`,
-      detail: n > 0 && n < LONGTONE_TIMES ? `あと${LONGTONE_TIMES - n}回。息と音程を安定させます` : "声の準備運動。息と音程を安定させます",
+      detail: n > 0 && n < LONGTONE_TIMES ? `あと${LONGTONE_TIMES - n}回。お手本を聴いて、まっすぐ伸ばします` : "声の準備運動。お手本を聴いて、まっすぐ伸ばします",
       done: n >= LONGTONE_TIMES,
     });
   }

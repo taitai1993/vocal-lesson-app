@@ -19,7 +19,7 @@ export interface Advice {
   summary: string;
   good_points: string[];
   improvements: string[];
-  practice_menu: { title: string; how: string }[];
+  practice_menu: { title: string; how: string; benefit?: string }[]; // benefit は、前に保存した週間レポートにはない
   encouragement: string;
 }
 
@@ -106,6 +106,7 @@ export function renderAdvice(out: HTMLElement, a: Advice, labels = { good: "👍
       const t = document.createElement("strong");
       t.textContent = p.title;
       li.append(t, para(p.how));
+      if (p.benefit) li.append(para(`🎯 ${p.benefit}`, "ai-benefit"));
       ol.append(li);
     }
     blocks.push(section(labels.menu, [ol]));
