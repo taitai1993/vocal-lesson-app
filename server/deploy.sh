@@ -44,14 +44,28 @@ if ! gcloud firestore databases describe --database="(default)" >/dev/null 2>&1;
   gcloud firestore databases create --database="(default)" --location="${REGION}" --type=firestore-native --quiet >/dev/null
 fi
 
+# 作ったばかりのプロジェクトでは、Google 側の設定変更と重なって一時的に失敗することがあるので、少し待ってやり直す
+retry() {
+  local n
+  for n in 1 2 3 4 5; do
+    if "$@" >/dev/null; then return 0; fi
+    if [[ "$n" -lt 5 ]]; then
+      echo "  少し待ってやり直します（${n}/4）"
+      sleep "${RETRY_WAIT:-10}"
+    fi
+  done
+  echo "うまくいきませんでした。この画面を Claude に見せてください"
+  return 1
+}
+
 echo "▶ 権限を設定しています"
-gcloud projects add-iam-policy-binding "${PROJECT_ID}" \
-  --member="serviceAccount:${RUNTIME_SA}" --role=roles/datastore.user --condition=None --quiet >/dev/null
-gcloud secrets add-iam-policy-binding "${SECRET}" \
-  --member="serviceAccount:${RUNTIME_SA}" --role=roles/secretmanager.secretAccessor --quiet >/dev/null
+retry gcloud projects add-iam-policy-binding "${PROJECT_ID}" \
+  --member="serviceAccount:${RUNTIME_SA}" --role=roles/datastore.user --condition=None --quiet
+retry gcloud secrets add-iam-policy-binding "${SECRET}" \
+  --member="serviceAccount:${RUNTIME_SA}" --role=roles/secretmanager.secretAccessor --quiet
 # ソースからのビルドに使うアカウントにビルド権限を付ける（新しいプロジェクトで必要）
-gcloud projects add-iam-policy-binding "${PROJECT_ID}" \
-  --member="serviceAccount:${RUNTIME_SA}" --role=roles/run.builder --condition=None --quiet >/dev/null
+retry gcloud projects add-iam-policy-binding "${PROJECT_ID}" \
+  --member="serviceAccount:${RUNTIME_SA}" --role=roles/run.builder --condition=None --quiet
 
 echo "▶ ビルドしてデプロイしています（3〜5分かかります）"
 gcloud run deploy "${SERVICE}" \
