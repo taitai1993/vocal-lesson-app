@@ -7,6 +7,7 @@ export const PATTERNS = {
   three: "3音スケール（ドレミレド）",
   arpeggio: "アルペジオ（ドミソミド）",
   octave: "1オクターブ（ド〜高いド〜ド）",
+  weak: "苦手な音の集中練習（これまでの記録でずれやすかった音を、下と上から狙う練習）",
 } as const;
 
 const midi = z.number().int().min(24).max(108);

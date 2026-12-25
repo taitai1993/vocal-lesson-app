@@ -6,7 +6,10 @@ import { freqToMidi, labelJa } from "./notes";
 import { adviceFor, scoreNote, totalScore, type NoteResult } from "./score";
 import { playNote } from "./synth";
 import { AiCoach } from "./ai";
-import { addRecord } from "./history";
+import { weakNotes } from "./analysis";
+import { addRecord, loadHistory, type ScaleRecord } from "./history";
+import { can, lockedMessage } from "./plans";
+import { Recorder } from "./recorder";
 import { $, keepScreenOn, median, micErrorMessage } from "./util";
 
 interface Pattern {
@@ -21,6 +24,16 @@ const PATTERNS: Pattern[] = [
   { id: "arpeggio", name: "アルペジオ（ドミソミド）", steps: [0, 4, 7, 4, 0] },
   { id: "octave", name: "1オクターブ（ド〜高いド〜ド）", steps: [0, 2, 4, 5, 7, 9, 11, 12, 11, 9, 7, 5, 4, 2, 0] },
 ];
+
+// 苦手な音の集中練習：記録から自動で作る（スタートの音は使わない）
+const WEAK_ID = "weak";
+const WEAK_NAME = "苦手な音の集中練習（記録から自動作成）";
+
+/** ずれやすい音を、下から・上から近づいて狙う並びにする */
+function weakDrillNotes(): number[] {
+  const scale = loadHistory().filter((r): r is ScaleRecord => r.type === "scale");
+  return weakNotes(scale).flatMap((w) => [w.midi - 2, w.midi, w.midi + 2, w.midi]);
+}
 
 const ROOT_MIN = 43; // ソ2
 const ROOT_MAX = 72; // ド5
@@ -63,13 +76,17 @@ export class ScaleMode {
   private results: (NoteResult | null)[] = [];
   private recent: number[] = [];
   private coach = new AiCoach();
+  private recorder = new Recorder();
+  private recBox = $("rec-box");
+  private recAudio = $<HTMLAudioElement>("rec-audio");
 
   constructor(private listener: PitchListener) {
     for (const p of PATTERNS) this.patternSel.add(new Option(p.name, p.id));
+    this.patternSel.add(new Option(WEAK_NAME, WEAK_ID));
     for (let m = ROOT_MIN; m <= ROOT_MAX; m++) this.rootSel.add(new Option(labelJa(m), String(m)));
 
     const saved = JSON.parse(localStorage.getItem(STORE_KEY) ?? "{}") as { pattern?: string; root?: number };
-    this.patternSel.value = PATTERNS.some((p) => p.id === saved.pattern) ? saved.pattern! : PATTERNS[0].id;
+    this.patternSel.value = saved.pattern && [...PATTERNS.map((p) => p.id), WEAK_ID].includes(saved.pattern) ? saved.pattern : PATTERNS[0].id;
     this.rootSel.value = String(saved.root && saved.root >= ROOT_MIN && saved.root <= ROOT_MAX ? saved.root : 60);
 
     const save = () => {
@@ -93,8 +110,32 @@ export class ScaleMode {
     return this.running;
   }
 
+  private get isWeak(): boolean {
+    return this.patternSel.value === WEAK_ID;
+  }
+
   private get pattern(): Pattern {
+    if (this.isWeak) return { id: WEAK_ID, name: WEAK_NAME, steps: [] };
     return PATTERNS.find((p) => p.id === this.patternSel.value) ?? PATTERNS[0];
+  }
+
+  /** 音域チェックのおすすめのスタートの音にする */
+  setRoot(root: number) {
+    this.rootSel.value = String(Math.min(ROOT_MAX, Math.max(ROOT_MIN, root)));
+    this.rootSel.dispatchEvent(new Event("change"));
+  }
+
+  /** プランで使えないパターン・設定を選べないようにする */
+  applyPlan() {
+    for (const opt of this.patternSel.options) {
+      const locked = opt.value === WEAK_ID ? !can("weakDrill") : opt.value !== "three" && !can("allPatterns");
+      opt.disabled = locked;
+      opt.textContent = (opt.value === WEAK_ID ? WEAK_NAME : (PATTERNS.find((p) => p.id === opt.value)?.name ?? "")) + (locked ? "（🔒）" : "");
+    }
+    if (this.patternSel.selectedOptions[0]?.disabled) this.patternSel.value = "three";
+    this.rootSel.disabled = !can("keyChange") || this.isWeak;
+    if (!can("keyChange")) this.rootSel.value = "60";
+    this.prepare();
   }
 
   private showError(msg: string | null) {
@@ -105,7 +146,14 @@ export class ScaleMode {
   /** 選んだパターンとスタートの音から、練習する音の並びを作って表示する */
   private prepare() {
     const root = Number(this.rootSel.value);
-    this.notes = this.pattern.steps.map((s) => root + s);
+    this.notes = this.isWeak ? weakDrillNotes() : this.pattern.steps.map((s) => root + s);
+    this.rootSel.disabled = !can("keyChange") || this.isWeak || this.running;
+    this.showError(
+      this.isWeak && !this.notes.length
+        ? "まだ苦手な音のデータがありません。ほかのパターンで音階練習を何回かすると、ずれやすい音から自動で作れるようになります。"
+        : null,
+    );
+    this.toggleBtn.disabled = this.isWeak && !this.notes.length;
     this.chipsEl.replaceChildren(
       ...this.notes.map((m) => {
         const c = document.createElement("span");
@@ -114,7 +162,7 @@ export class ScaleMode {
         return c;
       }),
     );
-    this.targetEl.textContent = labelJa(this.notes[0]);
+    this.targetEl.textContent = this.notes.length ? labelJa(this.notes[0]) : "–";
     this.targetEl.style.color = "";
     this.phaseEl.textContent = "お手本の音を聴いてから、同じ高さで「あー」と歌います";
     this.youEl.textContent = "　";
@@ -288,6 +336,8 @@ export class ScaleMode {
     this.recent = [];
     this.t0 = ctx.currentTime + LEAD_IN;
     this.notes.forEach((m, i) => playNote(ctx, m, this.t0 + i * STEP, TONE_LEN));
+    this.recBox.hidden = true;
+    if (can("recording") && this.listener.mediaStream) this.recorder.start(this.listener.mediaStream);
 
     this.running = true;
     this.resultEl.hidden = true;
@@ -309,11 +359,16 @@ export class ScaleMode {
     if (!this.running) return;
     this.running = false;
     cancelAnimationFrame(this.rafId);
+    const recUrl = await this.recorder.stop(); // マイクを止める前に録音を締める
     await this.listener.stop(); // AudioContext を閉じるので、残りのお手本の音も止まる
+    if (finished && recUrl) {
+      this.recAudio.src = recUrl;
+      this.recBox.hidden = false;
+    }
     await keepScreenOn(false);
     this.settingsEl.hidden = false;
     this.patternSel.disabled = false;
-    this.rootSel.disabled = false;
+    this.rootSel.disabled = !can("keyChange") || this.isWeak;
     this.toggleBtn.textContent = "スタート";
     this.toggleBtn.classList.remove("stop");
     this.statusEl.textContent = "停止中";

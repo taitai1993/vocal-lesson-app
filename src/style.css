@@ -38,29 +38,65 @@ body {
 .top {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  gap: 8px;
 }
 
-.tabs {
-  display: flex;
-  gap: 4px;
-  padding: 4px;
-  border-radius: 12px;
+.view-title {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 800;
+  margin-right: auto;
+}
+
+.plan-chip {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--accent);
+  padding: 3px 8px;
+  border: 1px solid var(--accent);
+  border-radius: 999px;
+}
+
+/* 画面下のタブバー（片手で押しやすい位置） */
+.tabbar {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 2px;
+  margin: 0 -16px calc(-1 * (env(safe-area-inset-bottom) + 16px));
+  padding: 6px 4px calc(env(safe-area-inset-bottom) + 6px);
   background: var(--panel);
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
 }
 
 .tab {
-  padding: 8px 11px;
-  border-radius: 9px;
-  font-size: 15px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 4px 0;
+  border-radius: 10px;
+  font-size: 11px;
   font-weight: 700;
   color: var(--muted);
   background: transparent;
+  white-space: nowrap;
+}
+
+.tab-icon {
+  font-size: 20px;
+  line-height: 1.2;
+  filter: grayscale(1);
+  opacity: 0.6;
 }
 
 .tab[aria-selected="true"] {
   color: var(--text);
   background: #334155;
+}
+
+.tab[aria-selected="true"] .tab-icon {
+  filter: none;
+  opacity: 1;
 }
 
 .view {
@@ -634,4 +670,95 @@ button {
   font-size: 12px;
   color: var(--muted);
   min-height: 1em;
+}
+
+/* ロングトーン */
+.lt-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 18px;
+}
+
+.lt-remain {
+  font-size: 28px;
+  font-weight: 800;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.lt-remain small {
+  font-size: 14px;
+  margin-left: 2px;
+}
+
+.lt-graph {
+  width: 100%;
+  height: 140px;
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.2);
+}
+
+.result-list.wide {
+  grid-template-columns: 7.5em 1fr auto;
+}
+
+/* 音域チェック */
+.steps {
+  margin: 8px 0;
+  padding-left: 1.4em;
+  line-height: 1.7;
+}
+
+.rc-range {
+  font-size: 40px;
+  font-weight: 800;
+  text-align: center;
+  margin: 4px 0 10px;
+}
+
+.rc-facts {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 6px 12px;
+  margin: 0 0 8px;
+  font-size: 14px;
+}
+
+.rc-facts dt {
+  color: var(--muted);
+}
+
+.rc-facts dd {
+  margin: 0;
+  font-weight: 700;
+  text-align: left;
+}
+
+.rc-facts dt {
+  text-align: left;
+}
+
+#rc-stage .sub {
+  font-size: 14px;
+  color: var(--muted);
+  min-height: 2.8em;
+}
+
+/* 録音の聴き返し */
+.rec {
+  margin: 4px 0 12px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.04);
+  text-align: left;
+}
+
+.rec audio {
+  width: 100%;
+  margin-top: 6px;
+}
+
+.rec .hint {
+  margin: 4px 0 0;
 }

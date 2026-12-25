@@ -19,7 +19,19 @@ export interface RangeRecord {
   high: number;
 }
 
-export type PracticeRecord = ScaleRecord | RangeRecord;
+export interface LongToneRecord {
+  type: "longtone";
+  at: string;
+  target: number; // 伸ばした音（MIDI 番号）
+  seconds: number; // 目標の長さ
+  score: number;
+  accuracy: number; // 音程の正確さ 0〜100
+  stability: number; // 安定度 0〜100
+  sustain: number; // 声が続いた割合 0〜100
+  drift: number | null; // 前半から後半への音程の変化（セント）
+}
+
+export type PracticeRecord = ScaleRecord | RangeRecord | LongToneRecord;
 
 export function loadHistory(): PracticeRecord[] {
   try {

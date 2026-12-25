@@ -1,5 +1,7 @@
 // 「記録」画面：練習の続き具合、点数の推移、音域の推移、苦手な音、履歴を表示する
 
+import { weakNotes } from "./analysis";
+import { can, lockedMessage } from "./plans";
 import { clearHistory, dayKey, loadHistory, type RangeRecord, type ScaleRecord } from "./history";
 import { isNatural, labelJa } from "./notes";
 import { $ } from "./util";
@@ -192,27 +194,6 @@ function streakDays(days: Set<string>): number {
   return n;
 }
 
-/** 最近の音階練習から、ずれやすい音を探す */
-function weakNotes(recs: ScaleRecord[]) {
-  const byNote = new Map<number, number[]>();
-  for (const r of recs.slice(-20)) {
-    for (const n of r.notes) {
-      if (n.cents === null) continue;
-      byNote.set(n.target, [...(byNote.get(n.target) ?? []), n.cents]);
-    }
-  }
-  return [...byNote.entries()]
-    .filter(([, cs]) => cs.length >= 2)
-    .map(([midi, cs]) => ({
-      midi,
-      avg: cs.reduce((a, b) => a + b, 0) / cs.length,
-      avgAbs: cs.reduce((a, b) => a + Math.abs(b), 0) / cs.length,
-    }))
-    .filter((w) => w.avgAbs > 10)
-    .sort((a, b) => b.avgAbs - a.avgAbs)
-    .slice(0, 3);
-}
-
 export class RecordsView {
   constructor() {
     $("clear-history").addEventListener("click", () => {
@@ -231,7 +212,9 @@ export class RecordsView {
   }
 
   render() {
-    const all = loadHistory();
+    // 無料プランは直近7日分だけ表示する（ベータ版では全期間）
+    const cutoff = can("historyUnlimited") ? 0 : Date.now() - 7 * 24 * 3600 * 1000;
+    const all = loadHistory().filter((r) => new Date(r.at).getTime() >= cutoff);
     const scale = all.filter((r): r is ScaleRecord => r.type === "scale");
     const ranges = all.filter((r): r is RangeRecord => r.type === "range");
 
@@ -248,7 +231,9 @@ export class RecordsView {
     // 苦手な音
     const weak = weakNotes(scale);
     const weakEl = $("weak-notes");
-    if (!scale.length) {
+    if (!can("weakNotes")) {
+      emptyMessage(weakEl, lockedMessage("weakNotes"));
+    } else if (!scale.length) {
       emptyMessage(weakEl, "音階練習をすると、ずれやすい音がここに表示されます。");
     } else if (!weak.length) {
       emptyMessage(weakEl, "目立ってずれやすい音はありません。いい調子です！");
@@ -287,8 +272,11 @@ export class RecordsView {
           if (r.type === "scale") {
             what.textContent = `${r.pattern.replace(/（.*）/, "")}（${labelJa(r.root)}〜）`;
             val.textContent = `${r.score}点`;
+          } else if (r.type === "longtone") {
+            what.textContent = `ロングトーン（${labelJa(r.target)}・${r.seconds}秒）`;
+            val.textContent = `${r.score}点`;
           } else {
-            what.textContent = "音域（メーター）";
+            what.textContent = "音域";
             val.textContent = `${labelJa(r.low)}〜${labelJa(r.high)}`;
           }
           row.append(when, what, val);

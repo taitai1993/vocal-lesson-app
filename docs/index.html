@@ -12,17 +12,14 @@
     <link rel="icon" href="./icon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="./icon-180.png" />
     <title>ボイトレ</title>
-    <script type="module" crossorigin src="/vocal-lesson-app/assets/index-DwZe7OYD.js"></script>
-    <link rel="stylesheet" crossorigin href="/vocal-lesson-app/assets/index-C5pLQT3j.css">
+    <script type="module" crossorigin src="/vocal-lesson-app/assets/index-DE6QwjnH.js"></script>
+    <link rel="stylesheet" crossorigin href="/vocal-lesson-app/assets/index-BgA25vAg.css">
   </head>
   <body>
     <main class="app">
       <header class="top">
-        <nav class="tabs" role="tablist">
-          <button class="tab" role="tab" data-view="meter" type="button">メーター</button>
-          <button class="tab" role="tab" data-view="scale" type="button">音階練習</button>
-          <button class="tab" role="tab" data-view="records" type="button">記録</button>
-        </nav>
+        <h1 class="view-title" id="view-title">ボイトレ</h1>
+        <span class="plan-chip" id="plan-chip"></span>
         <span class="status" id="status">停止中</span>
       </header>
 
@@ -101,6 +98,11 @@
             <button class="ghost" id="down" type="button">↓ 半音下げて挑戦</button>
             <button class="ghost" id="up" type="button">半音上げて挑戦 ↑</button>
           </div>
+          <div class="rec" id="rec-box" hidden>
+            <div class="label">🎧 今回の歌声を聴き返す</div>
+            <audio id="rec-audio" controls playsinline></audio>
+            <p class="hint">録音はこのスマホの中だけで再生され、保存も送信もしません。</p>
+          </div>
           <div class="ai" id="ai" hidden>
             <button class="ai-btn" id="ai-btn" type="button">🤖 AIコーチに講評してもらう</button>
             <div class="ai-out" id="ai-out" hidden></div>
@@ -112,6 +114,84 @@
 
         <footer class="bottom sticky">
           <button class="primary" id="scale-toggle" type="button">スタート</button>
+        </footer>
+      </section>
+
+      <!-- ロングトーン -->
+      <section class="view scroll" id="view-longtone" hidden>
+        <section class="card settings" id="lt-settings">
+          <label>
+            <span class="label">伸ばす音</span>
+            <select id="lt-note"></select>
+          </label>
+          <label>
+            <span class="label">長さ</span>
+            <select id="lt-seconds"></select>
+          </label>
+          <p class="hint">楽に出せる高さで、同じ音をまっすぐ伸ばす練習です。息の支えと音程の安定が身につきます。音域チェックをすると、おすすめの音が自動で選ばれます。</p>
+        </section>
+
+        <section class="card stage" id="lt-stage" aria-live="polite">
+          <div class="phase" id="lt-phase">お手本を聴いたら、同じ高さで「あー」とまっすぐ伸ばします</div>
+          <div class="lt-head">
+            <div class="target" id="lt-target">–</div>
+            <div class="lt-remain"><span id="lt-remain">–</span><small>秒</small></div>
+          </div>
+          <canvas class="lt-graph" id="lt-graph"></canvas>
+          <div class="you" id="lt-you">　</div>
+          <div class="judge" id="lt-judge">　</div>
+        </section>
+
+        <section class="card result" id="lt-result" hidden>
+          <div class="label">今回の点数</div>
+          <div class="score"><span id="lt-score">0</span><small>点</small></div>
+          <p class="comment" id="lt-comment"></p>
+          <ol class="result-list wide" id="lt-breakdown"></ol>
+        </section>
+
+        <p class="error" id="lt-error" hidden></p>
+
+        <footer class="bottom sticky">
+          <button class="primary" id="lt-toggle" type="button">スタート</button>
+        </footer>
+      </section>
+
+      <!-- 音域チェック -->
+      <section class="view scroll" id="view-range" hidden>
+        <section class="card" id="rc-intro">
+          <h2>あなたの声の音域を測ります</h2>
+          <ol class="steps">
+            <li>楽な高さで「あー」と出し、ゆっくり<strong>下げて</strong>いきます（8秒）</li>
+            <li>ひと休みしたら、ゆっくり<strong>上げて</strong>いきます（8秒）</li>
+          </ol>
+          <p class="hint">叫んだり、無理に高い声・低い声を出したりしないでください。のどが痛くならない範囲で大丈夫です。</p>
+        </section>
+
+        <section class="card stage" id="rc-stage" hidden aria-live="polite">
+          <div class="phase" id="rc-step"></div>
+          <div class="sub" id="rc-guide"></div>
+          <div class="target" id="rc-note">–</div>
+          <div class="you" id="rc-found">　</div>
+          <div class="timebar"><div id="rc-timebar-fill"></div></div>
+        </section>
+
+        <section class="card result" id="rc-result" hidden>
+          <div class="label" id="rc-title">結果</div>
+          <div class="rc-range" id="rc-range"></div>
+          <dl class="rc-facts">
+            <dt>音域の広さ</dt><dd id="rc-span"></dd>
+            <dt>声の種類の目安</dt><dd id="rc-type"></dd>
+            <dt>おすすめの練習</dt><dd id="rc-reco"></dd>
+          </dl>
+          <p class="hint">声の種類は、音域の真ん中から出したおおよその目安です。練習を続けると音域は広がっていきます。</p>
+          <button class="ghost" id="rc-apply" type="button">おすすめを練習に設定する</button>
+          <p class="hint center" id="rc-applied"></p>
+        </section>
+
+        <p class="error" id="rc-error" hidden></p>
+
+        <footer class="bottom sticky">
+          <button class="primary" id="rc-toggle" type="button">チェックをはじめる</button>
         </footer>
       </section>
 
@@ -130,7 +210,7 @@
 
         <section class="card">
           <h2>日ごとの音域</h2>
-          <p class="hint">ピッチメーターで出せた一番低い音〜一番高い音</p>
+          <p class="hint">ピッチメーター・音域チェックで出せた一番低い音〜一番高い音</p>
           <div class="chart" id="chart-range"></div>
         </section>
 
@@ -148,6 +228,13 @@
         <p class="hint center">記録はこのスマホのブラウザの中だけに保存されます。</p>
         <button class="ghost danger" id="clear-history" type="button">記録をすべて消す</button>
       </section>
+      <nav class="tabbar" role="tablist" aria-label="画面の切り替え">
+        <button class="tab" role="tab" data-view="meter" type="button"><span class="tab-icon">🎵</span>メーター</button>
+        <button class="tab" role="tab" data-view="scale" type="button"><span class="tab-icon">🎹</span>音階</button>
+        <button class="tab" role="tab" data-view="longtone" type="button"><span class="tab-icon">〰️</span>ロングトーン</button>
+        <button class="tab" role="tab" data-view="range" type="button"><span class="tab-icon">📏</span>音域</button>
+        <button class="tab" role="tab" data-view="records" type="button"><span class="tab-icon">📊</span>記録</button>
+      </nav>
     </main>
   </body>
 </html>

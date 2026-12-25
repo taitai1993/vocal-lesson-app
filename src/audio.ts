@@ -22,6 +22,11 @@ export class PitchListener {
     return this.ctx !== null;
   }
 
+  /** 録音に使うマイクの音声 */
+  get mediaStream(): MediaStream | null {
+    return this.stream;
+  }
+
   /** お手本の音を鳴らすときに使う */
   get audioContext(): AudioContext | null {
     return this.ctx;
