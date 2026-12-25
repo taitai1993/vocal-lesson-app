@@ -933,3 +933,90 @@ button {
 .install {
   border: 1px solid var(--accent);
 }
+
+/* 練習パターンを作る */
+.chips[hidden],
+.bottom[hidden],
+.ghost[hidden] {
+  display: none;
+}
+
+.ed-name {
+  width: 100%;
+  margin: 8px 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid #334155;
+  font: inherit;
+  font-size: 16px; /* 16px 未満だと iPhone で勝手に拡大される */
+  color: var(--text);
+  background: #0f172a;
+}
+
+.ed-seq {
+  align-content: flex-start;
+  min-height: 64px;
+  margin-bottom: 8px;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.ed-seq .chip {
+  color: #0f172a;
+  background: #c7d2fe;
+}
+
+.keys {
+  position: relative;
+  display: flex;
+  height: 150px;
+  margin-bottom: 10px;
+}
+
+.key {
+  flex: 1;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 0 0 8px;
+  border: 1px solid #475569;
+  border-radius: 0 0 8px 8px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #0f172a;
+  background: #e2e8f0;
+}
+
+.key.black {
+  position: absolute;
+  top: 0;
+  width: 9%;
+  height: 58%;
+  transform: translateX(-50%);
+  background: #1e293b;
+}
+
+.key:active {
+  background: var(--accent);
+}
+
+.ed-msg {
+  min-height: 1.4em;
+  margin: 8px 0;
+  font-size: 14px;
+  color: #fecaca;
+}
+
+.ed-foot {
+  margin-top: 8px;
+}
+
+.two {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.two select {
+  width: 100%;
+}

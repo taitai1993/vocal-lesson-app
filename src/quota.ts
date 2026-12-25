@@ -55,7 +55,7 @@ export function renderShop(el: HTMLElement) {
       const n = document.createElement("strong");
       n.textContent = `${p.count}回`;
       const price = document.createElement("small");
-      price.textContent = `${p.price}円（予定）`;
+      price.textContent = `${p.price}円`;
       b.append(n, price);
       return b;
     }),

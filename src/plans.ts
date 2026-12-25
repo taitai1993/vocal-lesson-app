@@ -25,6 +25,7 @@ export const FEATURE_PLAN = {
   historyUnlimited: "light", // 記録を7日より前まで見る
   weakNotes: "light", // ずれやすい音の分析
   weakDrill: "standard", // 苦手な音の集中練習
+  customPattern: "standard", // 自分で作れる練習パターン
   recording: "standard", // 録音して聴き返す
   weeklyReport: "standard", // 週間AIレポート
   teacherShare: "premium", // 先生と共有（これから作る）
@@ -34,7 +35,7 @@ export type Feature = keyof typeof FEATURE_PLAN;
 
 // AI講評の回数の上限は、サーバー側（server/src/ledger.ts の PLAN_LIMIT）で決めて数えている
 
-/** 回数を使い切ったあとに買える追加チケット（価格は案。1回あたりがプランより割安にならないようにする） */
+/** 回数を使い切ったあとに買える追加チケット（1回あたりがプランより割安にならないようにする） */
 export const TICKET_PACKS = [
   { count: 5, price: 200 },
   { count: 20, price: 700 },

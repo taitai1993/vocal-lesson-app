@@ -3,6 +3,7 @@
 
 import { restoreKey, savedKey, validKey } from "./account";
 import { loadHistory, saveHistory, type PracticeRecord } from "./history";
+import { CUSTOM_MAX, loadCustom, saveCustom, validCustom, type Pattern } from "./patterns";
 import { loadProfile, saveProfile, type VoiceProfile } from "./profile";
 import { forgetQuota, lastKnownTickets } from "./quota";
 import { shareOrDownload } from "./share";
@@ -15,6 +16,7 @@ interface BackupFile {
   exportedAt: string;
   history: PracticeRecord[];
   profile: VoiceProfile | null;
+  patterns?: Pattern[]; // 自分で作った練習パターン
   account?: string | null; // 追加チケットを引き継ぐための鍵
 }
 
@@ -25,6 +27,7 @@ export async function exportBackup(): Promise<"shared" | "downloaded" | "cancell
     exportedAt: new Date().toISOString(),
     history: loadHistory(),
     profile: loadProfile(),
+    patterns: loadCustom(),
     account: savedKey(),
   };
   const d = new Date();
@@ -103,6 +106,15 @@ export async function importBackup(file: File): Promise<{ added: number; tickets
 
   const now = loadProfile();
   if (validProfile(data.profile) && (!now || data.profile.at > now.at)) saveProfile(data.profile);
+
+  // 自作のパターンは、同じ id や名前のものがなければ足す
+  if (Array.isArray(data.patterns)) {
+    const mine = loadCustom();
+    for (const p of data.patterns.filter(validCustom)) {
+      if (mine.length < CUSTOM_MAX && !mine.some((m) => m.id === p.id || m.name === p.name)) mine.push({ id: p.id, name: p.name, steps: p.steps });
+    }
+    saveCustom(mine);
+  }
 
   let tickets: "moved" | "kept" | "same" = "same";
   if (validKey(data.account) && data.account !== savedKey()) {

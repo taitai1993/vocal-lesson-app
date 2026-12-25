@@ -7,7 +7,8 @@ import { adviceFor, scoreNote, totalScore, type NoteResult } from "./score";
 import { playNote } from "./synth";
 import { AiCoach } from "./ai";
 import { weakNotes } from "./analysis";
-import { PATTERNS, WEAK_ID, WEAK_NAME, type Pattern } from "./patterns";
+import { isCustomId, loadCustom, PATTERNS, recordName, serverPatternId, shortName, WEAK_ID, WEAK_NAME, type Pattern } from "./patterns";
+import { PatternEditor } from "./patterneditor";
 import { addRecord, loadHistory, type ScaleRecord } from "./history";
 import { can, lockedMessage } from "./plans";
 import { Recorder } from "./recorder";
@@ -25,17 +26,28 @@ const ROOT_MAX = 72; // ド5
 
 // 1音ごとのタイミング（秒）
 const LEAD_IN = 0.8; // スタートを押してから最初の音まで
-const TONE_LEN = 0.8; // お手本の音の長さ
-const SING_START = 1.0; // お手本が鳴り始めてから、歌い始めるまで
-const SING_LEN = 1.6; // 歌う時間
-const ATTACK_SKIP = 0.35; // 歌い出しの不安定な部分は採点しない
-const STEP = SING_START + SING_LEN + 0.2; // 次の音まで
+interface Tempo {
+  tone: number; // お手本の音の長さ
+  start: number; // お手本が鳴り始めてから、歌い始めるまで
+  sing: number; // 歌う時間
+  skip: number; // 歌い出しの不安定な部分は採点しない
+}
+const TEMPOS: Record<string, Tempo> = {
+  slow: { tone: 1.2, start: 1.4, sing: 2.2, skip: 0.4 },
+  normal: { tone: 0.8, start: 1.0, sing: 1.6, skip: 0.35 },
+  fast: { tone: 0.5, start: 0.6, sing: 1.0, skip: 0.25 },
+};
+const stepLen = (t: Tempo) => t.start + t.sing + 0.2; // 次の音まで
 
 const STORE_KEY = "scale-settings";
 
 export class ScaleMode {
   private patternSel = $<HTMLSelectElement>("pattern");
   private rootSel = $<HTMLSelectElement>("root");
+  private tempoSel = $<HTMLSelectElement>("tempo");
+  private editBtn = $<HTMLButtonElement>("ed-open");
+  private editor = new PatternEditor();
+  private tempo: Tempo = TEMPOS.normal;
   private settingsEl = $("scale-settings");
   private chipsEl = $("chips");
   private stageEl = $("stage");
@@ -51,6 +63,7 @@ export class ScaleMode {
   private listEl = $("result-list");
   private errorEl = $("scale-error");
   private toggleBtn = $<HTMLButtonElement>("scale-toggle");
+  private footEl = $("scale-foot");
   private statusEl = $("status");
 
   private running = false;
@@ -66,20 +79,40 @@ export class ScaleMode {
   private recAudio = $<HTMLAudioElement>("rec-audio");
 
   constructor(private listener: PitchListener) {
-    for (const p of PATTERNS) this.patternSel.add(new Option(p.name, p.id));
-    this.patternSel.add(new Option(WEAK_NAME, WEAK_ID));
     for (let m = ROOT_MIN; m <= ROOT_MAX; m++) this.rootSel.add(new Option(labelJa(m), String(m)));
 
-    const saved = JSON.parse(localStorage.getItem(STORE_KEY) ?? "{}") as { pattern?: string; root?: number };
-    this.patternSel.value = saved.pattern && [...PATTERNS.map((p) => p.id), WEAK_ID].includes(saved.pattern) ? saved.pattern : PATTERNS[0].id;
+    const saved = JSON.parse(localStorage.getItem(STORE_KEY) ?? "{}") as { pattern?: string; root?: number; tempo?: string };
+    this.fillPatterns(saved.pattern);
     this.rootSel.value = String(saved.root && saved.root >= ROOT_MIN && saved.root <= ROOT_MAX ? saved.root : 60);
+    this.tempoSel.value = saved.tempo && saved.tempo in TEMPOS ? saved.tempo : "normal";
 
     const save = () => {
-      localStorage.setItem(STORE_KEY, JSON.stringify({ pattern: this.patternSel.value, root: Number(this.rootSel.value) }));
+      localStorage.setItem(
+        STORE_KEY,
+        JSON.stringify({ pattern: this.patternSel.value, root: Number(this.rootSel.value), tempo: this.tempoSel.value }),
+      );
       this.prepare();
     };
     this.patternSel.addEventListener("change", save);
     this.rootSel.addEventListener("change", save);
+    this.tempoSel.addEventListener("change", save);
+
+    this.editor.root = () => Number(this.rootSel.value);
+    this.editBtn.addEventListener("click", () => {
+      this.editor.open(isCustomId(this.patternSel.value) ? this.pattern : null);
+      this.showEditor(true);
+    });
+    $("ed-new").addEventListener("click", () => {
+      this.editor.open(null);
+      this.showEditor(true);
+    });
+    this.editor.onClose = (id) => {
+      this.showEditor(false);
+      if (id === undefined) return;
+      this.fillPatterns(id ?? PATTERNS[0].id);
+      this.applyPlan();
+      save();
+    };
 
     this.toggleBtn.addEventListener("click", () => {
       if (this.running) void this.stop();
@@ -94,7 +127,7 @@ export class ScaleMode {
         label: "音階練習",
         main: String(totalScore(rs)),
         unit: "点",
-        sub: [this.pattern.name.replace(/（.*）/, ""), `${labelJa(rs[0].target)} からスタート`],
+        sub: [shortName(recordName(this.pattern)), `${labelJa(rs[0].target)} からスタート`],
         chips: rs.map((r) => ({ text: labelJa(r.target), color: r.cents === null ? "#64748b" : accuracyColor(r.cents) })),
       });
     });
@@ -111,8 +144,26 @@ export class ScaleMode {
   }
 
   private get pattern(): Pattern {
-    if (this.isWeak) return { id: WEAK_ID, name: WEAK_NAME, steps: [] };
-    return PATTERNS.find((p) => p.id === this.patternSel.value) ?? PATTERNS[0];
+    const id = this.patternSel.value;
+    if (id === WEAK_ID) return { id: WEAK_ID, name: WEAK_NAME, steps: [] };
+    return [...PATTERNS, ...loadCustom()].find((p) => p.id === id) ?? PATTERNS[0];
+  }
+
+  /** 選べるパターンを並べ直す（自分で作ったものも入れる） */
+  private fillPatterns(select?: string) {
+    const all = [...PATTERNS, { id: WEAK_ID, name: WEAK_NAME }, ...loadCustom().map((p) => ({ id: p.id, name: `自作：${p.name}` }))];
+    this.patternSel.replaceChildren(...all.map((p) => new Option(p.name, p.id)));
+    this.patternSel.value = all.some((p) => p.id === select) ? select! : PATTERNS[0].id;
+  }
+
+  /** 作る画面を開いている間は、練習の表示を隠す */
+  private showEditor(on: boolean) {
+    this.settingsEl.hidden = on;
+    this.chipsEl.hidden = on;
+    this.footEl.hidden = on;
+    this.stageEl.hidden = on;
+    this.resultEl.hidden = true;
+    if (!on) this.toggleBtn.textContent = "スタート";
   }
 
   /** 音域チェックのおすすめのスタートの音にする */
@@ -133,11 +184,14 @@ export class ScaleMode {
 
   /** プランで使えないパターン・設定を選べないようにする */
   applyPlan() {
+    this.fillPatterns(this.patternSel.value); // バックアップの読み込みなどで増えた分も出す
     for (const opt of this.patternSel.options) {
-      const locked = opt.value === WEAK_ID ? !can("weakDrill") : opt.value !== "three" && !can("allPatterns");
+      const locked =
+        opt.value === WEAK_ID ? !can("weakDrill") : isCustomId(opt.value) ? !can("customPattern") : opt.value !== "three" && !can("allPatterns");
       opt.disabled = locked;
-      opt.textContent = (opt.value === WEAK_ID ? WEAK_NAME : (PATTERNS.find((p) => p.id === opt.value)?.name ?? "")) + (locked ? "（🔒）" : "");
+      if (locked) opt.textContent += "（🔒）";
     }
+    $("ed-new").hidden = !can("customPattern");
     if (this.patternSel.selectedOptions[0]?.disabled) this.patternSel.value = "three";
     this.rootSel.disabled = !can("keyChange") || this.isWeak;
     if (!can("keyChange")) this.rootSel.value = "60";
@@ -160,6 +214,7 @@ export class ScaleMode {
         : null,
     );
     this.toggleBtn.disabled = this.isWeak && !this.notes.length;
+    this.editBtn.hidden = !isCustomId(this.patternSel.value) || !can("customPattern");
     this.chipsEl.replaceChildren(
       ...this.notes.map((m) => {
         const c = document.createElement("span");
@@ -210,7 +265,7 @@ export class ScaleMode {
       return;
     }
 
-    const i = Math.floor(t / STEP);
+    const i = Math.floor(t / stepLen(this.tempo));
     // 直前の音の採点がまだなら、ここで確定させる
     for (let j = 0; j < Math.min(i, this.notes.length); j++) this.finishNote(j);
 
@@ -219,23 +274,24 @@ export class ScaleMode {
       return;
     }
 
-    const local = t - i * STEP;
+    const { start, sing, skip } = this.tempo;
+    const local = t - i * stepLen(this.tempo);
     const target = this.notes[i];
     for (let j = 0; j < this.notes.length; j++) this.chip(j).classList.toggle("current", j === i);
     this.targetEl.textContent = labelJa(target);
 
-    if (local < SING_START) {
+    if (local < start) {
       this.phaseEl.textContent = "🎧 お手本を聴いて";
       this.stageEl.dataset.phase = "listen";
       this.timeFill.style.width = "0%";
       this.youEl.textContent = "　";
       this.needleEl.style.opacity = "0";
       this.judgeEl.textContent = "　";
-    } else if (local < SING_START + SING_LEN) {
+    } else if (local < start + sing) {
       this.phaseEl.textContent = "🎤 歌って！";
       this.stageEl.dataset.phase = "sing";
-      this.timeFill.style.width = `${((local - SING_START) / SING_LEN) * 100}%`;
-      if (local >= SING_START + ATTACK_SKIP) this.samples[i].push(midi);
+      this.timeFill.style.width = `${((local - start) / sing) * 100}%`;
+      if (local >= start + skip) this.samples[i].push(midi);
       this.showLive(midi, target);
     }
 
@@ -277,7 +333,7 @@ export class ScaleMode {
     addRecord({
       type: "scale",
       at: new Date().toISOString(),
-      pattern: this.pattern.name,
+      pattern: recordName(this.pattern),
       root: this.notes[0],
       score: totalScore(results),
       notes: results.map((r) => ({ target: r.target, cents: r.cents === null ? null : Math.round(r.cents), score: r.score })),
@@ -320,7 +376,7 @@ export class ScaleMode {
       }),
     );
     this.toggleBtn.textContent = "もう一回";
-    this.coach.reset({ patternId: this.pattern.id, root: this.notes[0], score: totalScore(results), results });
+    this.coach.reset({ patternId: serverPatternId(this.pattern.id), root: this.notes[0], score: totalScore(results), results });
     this.resultEl.scrollIntoView({ block: "start" }); // 小さい画面でも結果がすぐ見えるように
   }
 
@@ -341,8 +397,9 @@ export class ScaleMode {
     this.samples = this.notes.map(() => []);
     this.results = this.notes.map(() => null);
     this.recent = [];
+    this.tempo = TEMPOS[this.tempoSel.value] ?? TEMPOS.normal;
     this.t0 = ctx.currentTime + LEAD_IN;
-    this.notes.forEach((m, i) => playNote(ctx, m, this.t0 + i * STEP, TONE_LEN));
+    this.notes.forEach((m, i) => playNote(ctx, m, this.t0 + i * stepLen(this.tempo), this.tempo.tone));
     this.recBox.hidden = true;
     if (can("recording") && this.listener.mediaStream) this.recorder.start(this.listener.mediaStream);
 
@@ -363,6 +420,7 @@ export class ScaleMode {
 
   /** @param finished 最後まで歌い終えたとき true（結果表示のため色付きの音を残す） */
   async stop(finished = false) {
+    this.editor.close(undefined);
     if (!this.running) return;
     this.running = false;
     cancelAnimationFrame(this.rafId);

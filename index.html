@@ -96,11 +96,43 @@
             <span class="label">練習パターン</span>
             <select id="pattern"></select>
           </label>
-          <label>
-            <span class="label">スタートの音</span>
-            <select id="root"></select>
-          </label>
+          <div class="two">
+            <label>
+              <span class="label">スタートの音</span>
+              <select id="root"></select>
+            </label>
+            <label>
+              <span class="label">速さ</span>
+              <select id="tempo">
+                <option value="slow">ゆっくり</option>
+                <option value="normal">ふつう</option>
+                <option value="fast">はやい</option>
+              </select>
+            </label>
+          </div>
+          <div class="row">
+            <button class="ghost" id="ed-new" type="button">＋ 自分で作る</button>
+            <button class="ghost" id="ed-open" type="button" hidden>✎ 直す・消す</button>
+          </div>
           <p class="hint">男性はド3〜ソ3、女性はド4〜ソ4あたりから始めるのがおすすめです。イヤホンを使うとお手本が聞き取りやすくなります。</p>
+        </section>
+
+        <section class="card" id="editor" hidden>
+          <h2>練習パターンを作る</h2>
+          <p class="hint">「ド」はスタートの音です。実際の高さは、練習するときに選んだスタートの音に合わせて変わります。</p>
+          <input class="ed-name" id="ed-name" type="text" placeholder="名前（例：朝の声出し）" autocomplete="off" />
+          <div class="chips ed-seq" id="ed-seq"></div>
+          <div class="keys" id="ed-keys"></div>
+          <div class="row">
+            <button class="ghost" id="ed-back" type="button">← 1つ消す</button>
+            <button class="ghost" id="ed-play" type="button">▶ 聴いてみる</button>
+          </div>
+          <p class="ed-msg" id="ed-msg" role="alert"></p>
+          <button class="primary" id="ed-save" type="button">保存する</button>
+          <div class="row ed-foot">
+            <button class="ghost" id="ed-cancel" type="button">やめる</button>
+            <button class="ghost" id="ed-delete" type="button">このパターンを消す</button>
+          </div>
         </section>
 
         <div class="chips" id="chips"></div>
@@ -145,7 +177,7 @@
 
         <p class="error" id="scale-error" hidden></p>
 
-        <footer class="bottom sticky">
+        <footer class="bottom sticky" id="scale-foot">
           <button class="primary" id="scale-toggle" type="button">スタート</button>
         </footer>
       </section>
@@ -276,6 +308,13 @@
         <section class="card">
           <h2>最近の練習</h2>
           <div id="history-list"></div>
+        </section>
+
+        <section class="card">
+          <h2>先生に送る練習レポート</h2>
+          <p class="hint">この30日間の練習を1枚の画像にまとめます。LINE などで先生に送れます。名前や録音は入りません。</p>
+          <button class="ghost share" id="report-share" type="button">📤 レポートを作って送る</button>
+          <p class="hint center" id="report-msg"></p>
         </section>
 
         <section class="card">

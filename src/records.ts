@@ -3,6 +3,8 @@
 import { streakDays, weakNotes } from "./analysis";
 import { exportBackup, importBackup } from "./backup";
 import { WeeklyReport } from "./weekly";
+import { shortName } from "./patterns";
+import { monthlyReport, shareReport } from "./report";
 import { can, lockedMessage } from "./plans";
 import { clearHistory, dayKey, loadHistory, type RangeRecord, type ScaleRecord } from "./history";
 import { isNatural, labelJa } from "./notes";
@@ -110,7 +112,7 @@ function drawScoreChart(host: HTMLElement, recs: ScaleRecord[]) {
     hair.setAttribute("visibility", "visible");
     dots.forEach((c, i) => c.setAttribute("r", i === best ? "6" : "4"));
     const scale = svg.getBoundingClientRect().width / W;
-    tip.show(x(best) * scale, y(r.score) * scale, `${r.score}点`, `${fmtDateTime(r.at)} ・ ${r.pattern.replace(/（.*）/, "")} ・ ${labelJa(r.root)}から`);
+    tip.show(x(best) * scale, y(r.score) * scale, `${r.score}点`, `${fmtDateTime(r.at)} ・ ${shortName(r.pattern)} ・ ${labelJa(r.root)}から`);
   };
   hit.addEventListener("pointermove", pick);
   hit.addEventListener("pointerdown", pick);
@@ -193,6 +195,16 @@ export class RecordsView {
     $("backup-export").addEventListener("click", async () => {
       const r = await exportBackup();
       msg.textContent = r === "cancelled" ? "" : "✅ 書き出しました。ファイルを大切に保管してください。";
+    });
+    $("report-share").addEventListener("click", async () => {
+      const out = $("report-msg");
+      const report = monthlyReport(loadHistory());
+      if (!report.sessions) {
+        out.textContent = "この30日間の練習記録がまだありません。";
+        return;
+      }
+      const r = await shareReport(report);
+      out.textContent = { shared: "✅ 送りました。", downloaded: "✅ 画像を保存しました。", cancelled: "", failed: "画像を作れませんでした。もう一度お試しください。" }[r];
     });
     $("backup-import").addEventListener("click", () => fileInput.click());
     fileInput.addEventListener("change", async () => {
@@ -285,7 +297,7 @@ export class RecordsView {
           what.className = "h-what";
           const val = document.createElement("strong");
           if (r.type === "scale") {
-            what.textContent = `${r.pattern.replace(/（.*）/, "")}（${labelJa(r.root)}〜）`;
+            what.textContent = `${shortName(r.pattern)}（${labelJa(r.root)}〜）`;
             val.textContent = `${r.score}点`;
           } else if (r.type === "longtone") {
             what.textContent = `ロングトーン（${labelJa(r.target)}・${r.seconds}秒）`;

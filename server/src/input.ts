@@ -8,6 +8,7 @@ export const PATTERNS = {
   arpeggio: "アルペジオ（ドミソミド）",
   octave: "1オクターブ（ド〜高いド〜ド）",
   weak: "苦手な音の集中練習（これまでの記録でずれやすかった音を、下と上から狙う練習）",
+  custom: "利用者が自分で作ったパターン（音の並びは、音ごとの結果のとおり）",
 } as const;
 
 const midi = z.number().int().min(24).max(108);
@@ -88,7 +89,7 @@ export const WeeklyRequest = z
       .length(7),
     patterns: z
       .array(z.object({ patternId: z.enum(Object.keys(PATTERNS) as [keyof typeof PATTERNS, ...(keyof typeof PATTERNS)[]]), count: z.number().int().min(1).max(200) }).strict())
-      .max(5),
+      .max(6),
     longTone: z
       .object({ accuracy: score, stability: score, sustain: score, drift: cents.nullable() })
       .strict()
